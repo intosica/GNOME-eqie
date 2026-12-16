@@ -63,7 +63,7 @@ GtkWidget *window_new(const gchar *role, const gchar *icon, const gchar *subtitl
 	for (const char *known : {"view", "dupe", "search", "fullscreen"}) // NOTRANSLATE: Diagnostic window types.
 		if (g_strcmp0(role, known) == 0)
 			g_object_set_data(G_OBJECT(window), "diagnostic-window-type", const_cast<char *>(known)); // NOTRANSLATE: Object data key.
-	gtk_window_set_icon_name(GTK_WINDOW(window), icon ? icon : "org.geeqie.Geeqie");
+	gtk_window_set_icon_name(GTK_WINDOW(window), icon ? icon : GQ_APP_ID);
 
 	if (options->hide_window_decorations)
 		{

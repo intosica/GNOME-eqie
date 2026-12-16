@@ -36,5 +36,9 @@
 #define GDK_ACTION_NONE static_cast<GdkDragAction>(0)
 #endif
 
+#if !GTK_CHECK_VERSION(4, 18, 0)
+#define GTK_ICON_LOOKUP_NONE static_cast<GtkIconLookupFlags>(0)
+#endif
+
 #endif /* COMPAT_H */
 /* vim: set shiftwidth=8 softtabstop=0 cindent cinoptions={1s: */

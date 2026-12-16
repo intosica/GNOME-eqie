@@ -59,7 +59,7 @@ std::vector<PlayerOption> player_options(bool include_ask)
 			{
 			auto *app = G_APP_INFO(work->data);
 			const char *id = g_app_info_get_id(app);
-			if (!id || !g_app_info_should_show(app) || g_strcmp0(id, "org.geeqie.Geeqie.desktop") == 0) continue; // NOTRANSLATE: Application identifier.
+			if (!id || !g_app_info_should_show(app) || g_strcmp0(id, GQ_APP_ID ".desktop") == 0) continue; // NOTRANSLATE: Application identifier.
 			const char * const *types = g_app_info_get_supported_types(app);
 			if (!types) continue;
 			for (guint i = 0; types[i]; ++i)

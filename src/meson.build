@@ -402,7 +402,7 @@ subdir('view-file')
 
 project_sources += code_sources + macos_window_sources
 
-geeqie_exe = executable('geeqie', project_sources,
+geeqie_exe = executable('gnome-eqie', project_sources,
 dependencies : [
 gtk_dep,
 appkit_dep,

@@ -36,6 +36,7 @@
 
 #include <config.h>
 
+#include "compat.h"
 #include "date-time.h"
 #include "editors.h"
 #include "exif.h"

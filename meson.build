@@ -64,7 +64,7 @@ fs = import('fs')
 configuration_inc = include_directories('.')
 
 # Main library dependencies
-gtk_dep = dependency('gtk4', version : '>=4.18', required : true)
+gtk_dep = dependency('gtk4', version : '>=4.14', required : true)
 glib_dep = dependency('glib-2.0', version : '>=2.66', required: true)
 gio_unix_dep = dependency('gio-unix-2.0', version : '>=2.66', required: true)
 pango_dep = dependency('pango', version : '>=1.46', required: true)
@@ -86,26 +86,26 @@ fd_verbose_debug = get_option('fd_verbose_debug')
 # These gq_* variables are paths relative to /prefix/,
 # and are also used in defines in the source as GQ_*
 if get_option('gq_appdir') == ''
-    gq_appdir = join_paths(get_option('datadir'), 'geeqie')
+    gq_appdir = join_paths(get_option('datadir'), 'gnome-eqie')
 else
     gq_appdir = get_option('gq_appdir')
 endif
 
 # This is not the same as Meson bindir
 if get_option('gq_bindir') == ''
-    gq_bindir = 'lib/geeqie'
+    gq_bindir = 'lib/gnome-eqie'
 else
     gq_bindir = get_option('gq_bindir')
 endif
 
 if get_option('gq_helpdir') == ''
-    gq_helpdir = join_paths(get_option('datadir'), 'doc/geeqie')
+    gq_helpdir = join_paths(get_option('datadir'), 'doc/gnome-eqie')
 else
     gq_helpdir = get_option('gq_helpdir')
 endif
 
 if get_option('gq_htmldir') == ''
-    gq_htmldir = join_paths(get_option('datadir'), 'doc/geeqie/html')
+    gq_htmldir = join_paths(get_option('datadir'), 'doc/gnome-eqie/html')
 else
     gq_htmldir = get_option('gq_htmldir')
 endif
@@ -653,19 +653,19 @@ subdir('build-aux')
 subdir('doc')
 
 geeqie_icon = join_paths(meson.project_source_root(), 'data', 'icons', 'geeqie.svg')
-install_data(geeqie_icon, install_dir : icondir)
+install_data(geeqie_icon, install_dir : icondir, rename : 'io.github.intosica.GnomeEqie.svg')
 
 i18n.merge_file(
-    input : 'data/org.geeqie.Geeqie.desktop.in',
-    output : 'org.geeqie.Geeqie.desktop',
+    input : 'data/io.github.intosica.GnomeEqie.desktop.in',
+    output : 'io.github.intosica.GnomeEqie.desktop',
     type : 'desktop',
     po_dir : podir,
     install : true,
     install_dir : join_paths(datadir, 'applications'))
 
 i18n.merge_file(
-    input : 'data/org.geeqie.Geeqie.metainfo.xml.in',
-    output : 'org.geeqie.Geeqie.metainfo.xml',
+    input : 'data/io.github.intosica.GnomeEqie.metainfo.xml.in',
+    output : 'io.github.intosica.GnomeEqie.metainfo.xml',
     type : 'xml',
     po_dir : podir,
     install : true,

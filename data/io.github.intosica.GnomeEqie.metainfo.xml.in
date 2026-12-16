@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop">
-  <id>org.geeqie.Geeqie</id>
+  <id>io.github.intosica.GnomeEqie</id>
   <metadata_license>CC-BY-SA-4.0</metadata_license>
   <content_rating type="oars-1.1" />
   <project_license>GPL-3.0+</project_license>
-  <name>Geeqie</name>
+  <name>GNOME-eqie</name>
   <summary>A lightweight image viewer</summary>
   <description>
   <p>Geeqie is a lightweight image viewer and image manager for Linux and other Unix-like systems.</p>
@@ -15,7 +15,7 @@
   <developer id="org.geeqie">
     <name>Geeqie developers</name>
   </developer>
-  <launchable type="desktop-id">org.geeqie.Geeqie.desktop</launchable>
+  <launchable type="desktop-id">io.github.intosica.GnomeEqie.desktop</launchable>
   <screenshots>
     <screenshot type="default">
       <caption>Folders, files, image and GPS map panes</caption>

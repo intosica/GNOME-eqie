@@ -24,8 +24,9 @@
 
 #define USE_XDG 1
 
-#define GQ_APPNAME "Geeqie"
-#define GQ_APPNAME_LC "geeqie"
+#define GQ_APPNAME "GNOME-eqie"
+#define GQ_APPNAME_LC "gnome-eqie"
+#define GQ_APP_ID "io.github.intosica.GnomeEqie"
 #define GQ_WEBSITE "https://www.geeqie.org/"
 #define GQ_EMAIL_ADDRESS "geeqie@freelists.org"
 

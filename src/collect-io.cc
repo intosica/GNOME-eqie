@@ -51,7 +51,7 @@ constexpr guint GQ_COLLECTION_FAIL_MIN = 300;
 constexpr guint GQ_COLLECTION_FAIL_PERCENT = 98;
 constexpr size_t GQ_COLLECTION_READ_BUFSIZE = 4096;
 
-#define GQ_COLLECTION_MARKER "#" GQ_APPNAME " collection"
+#define GQ_COLLECTION_MARKER "#Geeqie collection"
 
 enum CollectManagerType {
 	COLLECTION_MANAGER_UPDATE,

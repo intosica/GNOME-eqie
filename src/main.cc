@@ -980,7 +980,7 @@ gint main(gint argc, gchar *argv[])
 	const gchar *gq_cache_maintenance = g_getenv("GQ_CACHE_MAINTENANCE");
 	if (gq_cache_maintenance && tolower(gq_cache_maintenance[0]) == 'y')
 		{
-		app = gtk_application_new("org.geeqie.cache-maintenance", static_cast<GApplicationFlags>( G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_SEND_ENVIRONMENT));
+		app = gtk_application_new(GQ_APP_ID ".CacheMaintenance", static_cast<GApplicationFlags>( G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_SEND_ENVIRONMENT));
 		g_application_add_main_option_entries(G_APPLICATION(app), command_line_options_cache_maintenance);
 
 		g_application_set_option_context_parameter_string (G_APPLICATION(app), \
@@ -1013,11 +1013,11 @@ Version: Geeqie "), VERSION, nullptr);
 	const gchar *gq_new_instance = g_getenv("GQ_NEW_INSTANCE");
 	if (gq_new_instance && tolower(gq_new_instance[0]) == 'y')
 		{
-		app = gtk_application_new("org.geeqie.Geeqie", static_cast<GApplicationFlags>(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_NON_UNIQUE | G_APPLICATION_SEND_ENVIRONMENT));
+		app = gtk_application_new(GQ_APP_ID, static_cast<GApplicationFlags>(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_NON_UNIQUE | G_APPLICATION_SEND_ENVIRONMENT));
 		}
 	else
 		{
-		app = gtk_application_new("org.geeqie.Geeqie", static_cast<GApplicationFlags>(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_SEND_ENVIRONMENT)) ;
+		app = gtk_application_new(GQ_APP_ID, static_cast<GApplicationFlags>(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_SEND_ENVIRONMENT)) ;
 		}
 
 	g_application_add_main_option_entries(G_APPLICATION(app), command_line_options);
