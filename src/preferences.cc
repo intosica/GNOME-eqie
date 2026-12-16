@@ -809,6 +809,7 @@ static void config_window_ok_cb(GtkWidget *widget, gpointer data)
 	layout_util_sync(lw);
 	save_options(options);
 	config_window_close_cb(nullptr, nullptr);
+	layout_toast(lw, _("Preferences saved"));
 }
 
 /*

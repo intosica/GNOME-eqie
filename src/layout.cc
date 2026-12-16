@@ -23,6 +23,8 @@
 
 #include <unistd.h>
 
+#include <adwaita.h>
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -1089,6 +1091,15 @@ void layout_status_update_progress(LayoutWindow *lw, gdouble val, const gchar *t
 	gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(lw->info_progress_bar), val);
 	gtk_progress_bar_set_text(GTK_PROGRESS_BAR(lw->info_progress_bar),
 									val ? ((text) ? text : " ") : " ");
+}
+
+void layout_toast(LayoutWindow *lw, const gchar *text)
+{
+	if (!lw || !lw->toast_overlay) return;
+
+	AdwToast *toast = adw_toast_new(text);
+	adw_toast_set_timeout(toast, 3);
+	adw_toast_overlay_add_toast(ADW_TOAST_OVERLAY(lw->toast_overlay), toast);
 }
 
 void layout_status_update_info(LayoutWindow *lw, const gchar *text)
@@ -3591,7 +3602,9 @@ static LayoutWindow *layout_new(const LayoutOptions &lop)
 
 	lw->main_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	DEBUG_NAME(lw->main_box);
-	gtk_window_set_child(GTK_WINDOW(lw->window), lw->main_box);
+	lw->toast_overlay = adw_toast_overlay_new();
+	adw_toast_overlay_set_child(ADW_TOAST_OVERLAY(lw->toast_overlay), lw->main_box);
+	gtk_window_set_child(GTK_WINDOW(lw->window), lw->toast_overlay);
 
 	layout_grid_setup(lw);
 	layout_menu_new_window_update(lw);

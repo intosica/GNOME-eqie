@@ -173,6 +173,7 @@ GtkBuilder *builder;
 	GtkWidget *window;
 	gint64 image_click_fullscreen_time = 0;
 
+	GtkWidget *toast_overlay; /**< AdwToastOverlay wrapping main_box */
 	GtkWidget *main_box;
 
 	GtkWidget *group_box;
@@ -315,6 +316,8 @@ gboolean layout_confirm_collection_leave(LayoutWindow *lw, const std::function<v
 
 void layout_status_update_progress(LayoutWindow *lw, gdouble val, const gchar *text);
 void layout_status_update_info(LayoutWindow *lw, const gchar *text);
+/** @brief Show a short, self-dismissing message in the window (no-op if there is no window). */
+void layout_toast(LayoutWindow *lw, const gchar *text);
 void layout_status_update_image(LayoutWindow *lw);
 void layout_status_update_all(LayoutWindow *lw);
 
