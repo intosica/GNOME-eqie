@@ -78,6 +78,12 @@ SPDX-License-Identifier: GPL-2.0-or-later
     <file>gq-icon-properties.svg</file>
     <file>gq-icon-properties-dark.svg</file>
     <file alias="scalable/apps/org.geeqie.Geeqie.svg">svg/org.geeqie.Geeqie.svg</file>
+    <file alias="scalable/actions/gq-fallback-view-dual-symbolic.svg">fallback/view-dual-symbolic.svg</file>
+    <file alias="scalable/actions/gq-fallback-view-grid-symbolic.svg">fallback/view-grid-symbolic.svg</file>
+    <file alias="scalable/actions/gq-fallback-accessories-dictionary-symbolic.svg">fallback/accessories-dictionary-symbolic.svg</file>
+    <file alias="scalable/actions/gq-fallback-emblem-system-symbolic.svg">fallback/emblem-system-symbolic.svg</file>
+    <file alias="scalable/actions/gq-fallback-applications-utilities-symbolic.svg">fallback/applications-utilities-symbolic.svg</file>
+    <file alias="scalable/actions/gq-fallback-edit-redo-symbolic.svg">fallback/edit-redo-symbolic.svg</file>
     <file alias="scalable/actions/gq-fallback-application-exit-symbolic.svg">fallback/application-exit-symbolic.svg</file>
     <file alias="scalable/actions/gq-fallback-application-pdf.svg">gq-icon-pdf.svg</file>
     <file alias="scalable/actions/gq-fallback-applications-graphics-symbolic.svg">fallback/applications-graphics-symbolic.svg</file>

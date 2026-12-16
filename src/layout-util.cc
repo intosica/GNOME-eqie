@@ -3296,26 +3296,6 @@ static const gchar *toolbar_short_label(const gchar *action_name, const gchar *d
 	return description ? description : action_name;
 }
 
-/* GNOME style: prefer the theme's symbolic variant of toolbar icons. */
-static GtkWidget *toolbar_icon_new(GtkWidget *widget, const gchar *icon_name)
-{
-	static const struct { const gchar *gq; const gchar *symbolic; } replacements[] = {
-		{PIXBUF_INLINE_ICON_THUMB, "view-grid-symbolic"},
-		{PIXBUF_INLINE_ICON_FLOAT, "view-dual-symbolic"},
-	};
-	for (const auto &r : replacements)
-		if (g_strcmp0(icon_name, r.gq) == 0) icon_name = r.symbolic;
-
-	if (icon_name && !g_str_has_prefix(icon_name, "gq-") && !g_str_has_suffix(icon_name, "-symbolic"))
-		{
-		g_autofree gchar *symbolic = g_strconcat(icon_name, "-symbolic", nullptr);
-		if (gtk_icon_theme_has_icon(gtk_icon_theme_get_for_display(gtk_widget_get_display(widget)), symbolic))
-			return ui_image_new_from_icon_name(symbolic);
-		}
-
-	return ui_image_new_from_icon_name(icon_name);
-}
-
 void layout_toolbar_add(LayoutWindow *lw, ToolbarType type, const gchar *action_name)
 {
 	const gchar *tooltip_text = nullptr;
@@ -3420,7 +3400,7 @@ void layout_toolbar_add(LayoutWindow *lw, ToolbarType type, const gchar *action_
 			{
 			const ToolbarStyle style = type == TOOLBAR_MAIN ? options->toolbar_style : TOOLBAR_STYLE_ICONS;
 			const gchar *icon = icon_name ? icon_name : get_icon_for_action_name(action_name);
-			GtkWidget *image = style == TOOLBAR_STYLE_TEXT ? nullptr : toolbar_icon_new(lw->window, icon);
+			GtkWidget *image = style == TOOLBAR_STYLE_TEXT ? nullptr : ui_image_new_from_icon_name(icon);
 			GtkWidget *label = nullptr;
 			if (style != TOOLBAR_STYLE_ICONS)
 				{

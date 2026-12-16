@@ -5,5 +5,6 @@ iconsdir = datadir / 'icons'
 
 install_data(
   'org.geeqie.Geeqie.svg',
+  rename: 'io.github.intosica.GnomeEqie.svg',
   install_dir: iconsdir / 'hicolor' / 'scalable' / 'apps',
 )

@@ -653,8 +653,7 @@ subdir('build-aux')
 # Generate the help files
 subdir('doc')
 
-geeqie_icon = join_paths(meson.project_source_root(), 'data', 'icons', 'geeqie.svg')
-install_data(geeqie_icon, install_dir : icondir, rename : 'io.github.intosica.GnomeEqie.svg')
+# The app icon is installed by data/icons/svg as io.github.intosica.GnomeEqie.svg
 
 i18n.merge_file(
     input : 'data/io.github.intosica.GnomeEqie.desktop.in',

@@ -1048,6 +1048,19 @@ GIcon *ui_icon_new(const gchar *icon_name)
 		}
 
 
+	/* GNOME style: Geeqie's full-colour icons have Adwaita symbolic equivalents. */
+	static const struct { const gchar *gq; const gchar *symbolic; } symbolic_replacements[] = {
+		{"gq-icon-book", "accessories-dictionary-symbolic"},
+		{"gq-icon-config", "emblem-system-symbolic"},
+		{"gq-icon-float", "view-dual-symbolic"},
+		{"gq-icon-grayscale", "color-select-symbolic"},
+		{"gq-icon-thumb", "view-grid-symbolic"},
+		{"gq-icon-tools", "applications-utilities-symbolic"},
+		{"gq-icon-view", "image-x-generic-symbolic"},
+	};
+	for (const auto &r : symbolic_replacements)
+		if (g_str_equal(icon_name, r.gq)) icon_name = r.symbolic;
+
 	if (g_str_has_prefix(icon_name, "gq-"))
 		{
 		g_autofree gchar *path = g_strconcat(GQ_RESOURCE_PATH_ICONS "/", icon_name, ".svg", nullptr);
@@ -1073,8 +1086,12 @@ GIcon *ui_icon_new(const gchar *icon_name)
 	                                      g_str_has_suffix(icon_name, "-symbolic") ||
 	                                      g_str_equal(icon_name, GQ_ICON_PDF) ? "" : "-symbolic",
 	                                      nullptr);
-	g_autoptr(GIcon) icon = g_themed_icon_new(icon_name);
+	/* Prefer flat symbolic icons (theme, then bundled Adwaita) over full-colour theme icons. */
+	const bool is_symbolic = g_str_has_suffix(icon_name, "-symbolic");
+	g_autofree gchar *symbolic = is_symbolic ? g_strdup(icon_name) : g_strconcat(icon_name, "-symbolic", nullptr);
+	g_autoptr(GIcon) icon = g_themed_icon_new(symbolic);
 	g_themed_icon_append_name(G_THEMED_ICON(icon), fallback);
+	if (!is_symbolic) g_themed_icon_append_name(G_THEMED_ICON(icon), icon_name);
 	g_themed_icon_append_name(G_THEMED_ICON(icon), "gq-fallback-" GQ_ICON_RUN "-symbolic");
 	return G_ICON(g_steal_pointer(&icon));
 }
