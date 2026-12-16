@@ -41,6 +41,7 @@
 #include <gio/gio.h>
 #include <glib-object.h>
 #include <gtk/gtk.h>
+#include <adwaita.h>
 
 #ifdef ENABLE_NLS
 #  include <libintl.h>
@@ -499,10 +500,8 @@ void set_theme_bg_color()
 }
 
 std::optional<ColorScheme> session_color_scheme;
-GSettings *theme_interface = nullptr;
 gulong theme_settings_handler = 0;
 guint theme_background_idle = 0;
-bool applying_color_scheme = false;
 
 void queue_theme_background_update()
 {
@@ -528,37 +527,12 @@ gboolean color_scheme_parse(const gchar *text, ColorScheme &scheme)
 
 void color_scheme_apply()
 {
-	if (!options || applying_color_scheme) return;
-	auto *settings = gtk_settings_get_default();
-	if (!settings) return;
-	applying_color_scheme = true;
+	if (!options) return;
 	const auto scheme = session_color_scheme.value_or(options->color_scheme);
-#if GTK_CHECK_VERSION(4, 20, 0)
-	// GTK propagates this setting to its theme CSS provider, including portal preferences.
-	if (scheme == COLOR_SCHEME_SYSTEM) gtk_settings_reset_property(settings, "gtk-interface-color-scheme");
-	else
-		{
-		gint current = 0;
-		g_object_get(settings, "gtk-interface-color-scheme", &current, nullptr);
-		const auto desired = scheme == COLOR_SCHEME_DARK ? GTK_INTERFACE_COLOR_SCHEME_DARK : GTK_INTERFACE_COLOR_SCHEME_LIGHT;
-		if (current != desired) g_object_set(settings, "gtk-interface-color-scheme", desired, nullptr);
-		}
-#else
-	// GTK 4.18 compatibility: newer GTK versions use the interface color scheme above.
-	if (scheme == COLOR_SCHEME_SYSTEM && !theme_interface)
-		{
-		gtk_settings_reset_property(settings, "gtk-application-prefer-dark-theme");
-		}
-	else
-		{
-		g_autofree gchar *desktop_scheme = theme_interface ? g_settings_get_string(theme_interface, "color-scheme") : nullptr;
-		const gboolean dark = scheme == COLOR_SCHEME_DARK || (scheme == COLOR_SCHEME_SYSTEM && g_strcmp0(desktop_scheme, "prefer-dark") == 0);
-		gboolean current = FALSE;
-		g_object_get(settings, "gtk-application-prefer-dark-theme", &current, nullptr);
-		if (current != dark) g_object_set(settings, "gtk-application-prefer-dark-theme", dark, nullptr);
-		}
-#endif
-	applying_color_scheme = false;
+	AdwColorScheme adw_scheme = ADW_COLOR_SCHEME_DEFAULT;
+	if (scheme == COLOR_SCHEME_DARK) adw_scheme = ADW_COLOR_SCHEME_FORCE_DARK;
+	else if (scheme == COLOR_SCHEME_LIGHT) adw_scheme = ADW_COLOR_SCHEME_FORCE_LIGHT;
+	adw_style_manager_set_color_scheme(adw_style_manager_get_default(), adw_scheme);
 	queue_theme_background_update();
 }
 
@@ -570,29 +544,11 @@ void color_scheme_set_session(ColorScheme scheme)
 
 void color_scheme_init()
 {
-	auto *settings = gtk_settings_get_default();
-	if (!settings || theme_settings_handler) return;
-#if !GTK_CHECK_VERSION(4, 20, 0)
-	auto *source = g_settings_schema_source_get_default();
-	g_autoptr(GSettingsSchema) schema = source ? g_settings_schema_source_lookup(source, "org.gnome.desktop.interface", TRUE) : nullptr;
-	if (schema && g_settings_schema_has_key(schema, "color-scheme"))
+	if (theme_settings_handler) return;
+	// AdwStyleManager follows the desktop light/dark preference itself.
+	theme_settings_handler = g_signal_connect(adw_style_manager_get_default(), "notify::dark", G_CALLBACK(+[](GObject *, GParamSpec *, gpointer)
 		{
-		theme_interface = g_settings_new_full(schema, nullptr, nullptr);
-		g_signal_connect(theme_interface, "changed::color-scheme", G_CALLBACK(+[](GSettings *, const gchar *, gpointer)
-			{
-			color_scheme_apply();
-			}), nullptr);
-		}
-#endif
-	theme_settings_handler = g_signal_connect(settings, "notify", G_CALLBACK(+[](GObject *, GParamSpec *property, gpointer)
-		{
-		if (g_str_equal(property->name, "gtk-interface-color-scheme") ||
-		    g_str_equal(property->name, "gtk-application-prefer-dark-theme") ||
-		    g_str_equal(property->name, "gtk-theme-name"))
-			{
-			if (session_color_scheme.value_or(options->color_scheme) != COLOR_SCHEME_SYSTEM) color_scheme_apply();
-			queue_theme_background_update();
-			}
+		queue_theme_background_update();
 		}), nullptr);
 	color_scheme_apply();
 }
@@ -601,19 +557,9 @@ void color_scheme_shutdown()
 {
 	if (theme_background_idle) g_source_remove(theme_background_idle);
 	theme_background_idle = 0;
-	auto *settings = gtk_settings_get_default();
-	if (settings && theme_settings_handler) g_signal_handler_disconnect(settings, theme_settings_handler);
+	if (theme_settings_handler) g_signal_handler_disconnect(adw_style_manager_get_default(), theme_settings_handler);
 	theme_settings_handler = 0;
-	g_clear_object(&theme_interface);
 	session_color_scheme.reset();
-	if (settings)
-		{
-#if GTK_CHECK_VERSION(4, 20, 0)
-		gtk_settings_reset_property(settings, "gtk-interface-color-scheme");
-#else
-		gtk_settings_reset_property(settings, "gtk-application-prefer-dark-theme");
-#endif
-		}
 }
 
 namespace
@@ -1013,11 +959,11 @@ Version: Geeqie "), VERSION, nullptr);
 	const gchar *gq_new_instance = g_getenv("GQ_NEW_INSTANCE");
 	if (gq_new_instance && tolower(gq_new_instance[0]) == 'y')
 		{
-		app = gtk_application_new(GQ_APP_ID, static_cast<GApplicationFlags>(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_NON_UNIQUE | G_APPLICATION_SEND_ENVIRONMENT));
+		app = GTK_APPLICATION(adw_application_new(GQ_APP_ID, static_cast<GApplicationFlags>(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_NON_UNIQUE | G_APPLICATION_SEND_ENVIRONMENT)));
 		}
 	else
 		{
-		app = gtk_application_new(GQ_APP_ID, static_cast<GApplicationFlags>(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_SEND_ENVIRONMENT)) ;
+		app = GTK_APPLICATION(adw_application_new(GQ_APP_ID, static_cast<GApplicationFlags>(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_SEND_ENVIRONMENT)));
 		}
 
 	g_application_add_main_option_entries(G_APPLICATION(app), command_line_options);

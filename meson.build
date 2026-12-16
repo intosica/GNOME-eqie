@@ -65,6 +65,7 @@ configuration_inc = include_directories('.')
 
 # Main library dependencies
 gtk_dep = dependency('gtk4', version : '>=4.14', required : true)
+adw_dep = dependency('libadwaita-1', version : '>=1.5', required : true)
 glib_dep = dependency('glib-2.0', version : '>=2.66', required: true)
 gio_unix_dep = dependency('gio-unix-2.0', version : '>=2.66', required: true)
 pango_dep = dependency('pango', version : '>=1.46', required: true)

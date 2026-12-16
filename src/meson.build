@@ -405,6 +405,7 @@ project_sources += code_sources + macos_window_sources
 geeqie_exe = executable('gnome-eqie', project_sources,
 dependencies : [
 gtk_dep,
+adw_dep,
 appkit_dep,
 ddjvuapi_dep,
 exiv2_dep,
