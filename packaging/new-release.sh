@@ -61,7 +61,7 @@ shift "$((OPTIND - 1))"
 [ "$#" -eq 0 ] || fail 'Unexpected positional arguments'
 
 orig_dir=$PWD
-[ -f NEWS ] && [ -f data/org.geeqie.Geeqie.metainfo.xml.in ] || fail 'Run from the Geeqie repository root'
+[ -f NEWS ] && [ -f data/io.github.intosica.GnomeEqie.metainfo.xml.in ] || fail 'Run from the Geeqie repository root'
 news_version=$(sed -n '1s/^Geeqie //p' NEWS)
 printf '%s\n' "$news_version" | LC_ALL=C grep -E -q '^[0-9]+\.[0-9]+(\.[0-9]+)?$' || fail 'The first NEWS line must be Geeqie major.minor[.patch]'
 news_base=$(printf '%s\n' "$news_version" | cut -d . -f 1,2)
@@ -128,7 +128,7 @@ fi
 printf 'Release source commit: %s\n' "$(git rev-parse HEAD)"
 cp "$orig_dir/NEWS" NEWS
 # Retain local metadata edits, but create the release entry automatically.
-cp "$orig_dir/data/org.geeqie.Geeqie.metainfo.xml.in" data/
+cp "$orig_dir/data/io.github.intosica.GnomeEqie.metainfo.xml.in" data/
 python3 - "$revision" <<'PY'
 import datetime
 import pathlib
@@ -136,7 +136,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-path = pathlib.Path('data/org.geeqie.Geeqie.metainfo.xml.in')
+path = pathlib.Path('data/io.github.intosica.GnomeEqie.metainfo.xml.in')
 text = path.read_text(encoding='utf-8')
 root = ET.fromstring(text)
 releases = root.find('releases')
@@ -163,7 +163,7 @@ ninja -C build
 xvfb-run --auto-servernum meson test -C build --print-errorlogs
 ./build-aux/generate-man-page.sh
 # Include translation updates in both the release branch and master.
-git add NEWS data/org.geeqie.Geeqie.metainfo.xml.in data/man/geeqie.1 doc/docbook/CommandLineOptions.xml po/
+git add NEWS data/io.github.intosica.GnomeEqie.metainfo.xml.in data/man/geeqie.1 doc/docbook/CommandLineOptions.xml po/
 git diff --cached --check
 git commit --allow-empty -m "Preparing for release v$revision"
 git tag --sign "v$revision" --message="Release v$revision"
@@ -190,7 +190,7 @@ cd "$working_dir"
 # Prepare master too, so review and publication use the same release files.
 git diff "v$revision^" "v$revision" -- po/ > "$release_dir/translations.patch"
 git checkout master
-git checkout "v$revision" -- NEWS data/org.geeqie.Geeqie.metainfo.xml.in data/man/geeqie.1 doc/docbook/CommandLineOptions.xml
+git checkout "v$revision" -- NEWS data/io.github.intosica.GnomeEqie.metainfo.xml.in data/man/geeqie.1 doc/docbook/CommandLineOptions.xml
 if [ -s "$release_dir/translations.patch" ]
 then
 	# Merge the translation changes instead of replacing newer master translations

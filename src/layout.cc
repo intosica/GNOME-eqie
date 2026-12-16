@@ -659,6 +659,15 @@ static void layout_hamburger_menu_set_window(LayoutWindow *lw, GtkWidget *window
 		g_object_unref(button);
 		}
 
+	if (lw->scrolled_window && gtk_widget_get_ancestor(lw->scrolled_window, GTK_TYPE_HEADER_BAR) != header)
+		{
+		widget_remove_from_parent(lw->scrolled_window);
+		/* Shrinks and scrolls when the window is too narrow for every button. */
+		gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(lw->scrolled_window), TRUE);
+		gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(lw->scrolled_window), FALSE);
+		gtk_header_bar_pack_start(GTK_HEADER_BAR(header), lw->scrolled_window);
+		}
+
 	if (!g_object_get_data(G_OBJECT(window), "hamburger-menu-key-controller"))
 		{
 		auto *controller = gtk_event_controller_key_new();
@@ -726,15 +735,16 @@ static GtkWidget *layout_tool_setup(LayoutWindow *lw)
 		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(lw->scrolled_window), menu_tool_bar);
 		}
 
-	if (!options->expand_menu_toolbar)
+	if (options->hamburger_menu)
 		{
-		if (!options->hamburger_menu)
-			{
-			GtkWidget *menu_bar = layout_menu_bar_scrolled(lw);
+		/* GNOME style: the toolbar lives in the header bar, see layout_hamburger_menu_set_window() */
+		}
+	else if (!options->expand_menu_toolbar)
+		{
+		GtkWidget *menu_bar = layout_menu_bar_scrolled(lw);
 
-			widget_remove_from_parent(menu_bar);
-			gtk_box_append(GTK_BOX(box), menu_bar);
-			}
+		widget_remove_from_parent(menu_bar);
+		gtk_box_append(GTK_BOX(box), menu_bar);
 
 		widget_remove_from_parent(lw->scrolled_window);
 		gtk_box_append(GTK_BOX(box), lw->scrolled_window);
@@ -2279,7 +2289,7 @@ static void layout_tools_setup(LayoutWindow *lw, GtkWidget *tools, GtkWidget *fi
 		gtk_widget_set_margin_start(lw->tools, 0);
 		gtk_widget_set_margin_end(lw->tools, 0);
 
-		if (options->expand_menu_toolbar)
+		if (options->expand_menu_toolbar && !options->hamburger_menu)
 			{
 			widget_remove_from_parent(lw->menu_bar_scrolled);
 			widget_remove_from_parent(lw->scrolled_window);
@@ -2301,13 +2311,10 @@ static void layout_tools_setup(LayoutWindow *lw, GtkWidget *tools, GtkWidget *fi
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	DEBUG_NAME(vbox);
 	gtk_window_set_child(GTK_WINDOW(lw->tools), vbox);
-	if (options->expand_menu_toolbar)
+	if (options->expand_menu_toolbar && !options->hamburger_menu)
 		{
-		if (!options->hamburger_menu)
-			{
-			widget_remove_from_parent(lw->menu_bar_scrolled);
-			gtk_box_append(GTK_BOX(vbox), lw->menu_bar_scrolled);
-			}
+		widget_remove_from_parent(lw->menu_bar_scrolled);
+		gtk_box_append(GTK_BOX(vbox), lw->menu_bar_scrolled);
 
 		widget_remove_from_parent(lw->scrolled_window);
 		gtk_box_append(GTK_BOX(vbox), lw->scrolled_window);

@@ -459,6 +459,7 @@ static void write_global_attributes(const ConfOptions *options, RcString &rc)
 	WRITE_NL(); WRITE_BOOL(*options, expand_menu_toolbar);
 	WRITE_NL(); WRITE_BOOL(*options, hamburger_menu);
 	WRITE_NL(); WRITE_UINT(*options, color_scheme);
+	WRITE_NL(); WRITE_UINT(*options, toolbar_style);
 
 	WRITE_NL(); WRITE_UINT(*options, log_window_lines);
 	WRITE_NL(); WRITE_BOOL(*options, log_window.timer_data);
@@ -976,6 +977,7 @@ static gboolean load_global_params(const gchar **attribute_names, const gchar **
 		if (READ_BOOL(*options, expand_menu_toolbar)) continue;
 		if (READ_BOOL(*options, hamburger_menu)) continue;
 		if (READ_UINT_ENUM_CLAMP(*options, color_scheme, COLOR_SCHEME_SYSTEM, COLOR_SCHEME_DARK)) continue;
+		if (READ_UINT_ENUM_CLAMP(*options, toolbar_style, TOOLBAR_STYLE_ICONS, TOOLBAR_STYLE_BOTH)) continue;
 
 		if (READ_INT(*options, log_window_lines)) continue;
 		if (READ_BOOL(*options, log_window.timer_data))

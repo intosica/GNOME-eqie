@@ -217,7 +217,8 @@ ConfOptions *conf_options_new()
 	options->show_collection_marks = FALSE;
 	options->show_predefined_keyword_tree = TRUE;
 	options->expand_menu_toolbar = FALSE;
-	options->hamburger_menu = FALSE;
+	options->hamburger_menu = TRUE;
+	options->toolbar_style = TOOLBAR_STYLE_ICONS;
 	options->color_scheme = COLOR_SCHEME_SYSTEM;
 
 	options->slideshow.delay = 50;

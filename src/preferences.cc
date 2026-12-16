@@ -645,6 +645,7 @@ static void config_window_apply(const ConfOptions *c_options)
 	options->expand_menu_toolbar = c_options->expand_menu_toolbar;
 	options->hamburger_menu = c_options->hamburger_menu;
 	options->color_scheme = c_options->color_scheme;
+	options->toolbar_style = c_options->toolbar_style;
 
 	options->selectable_bars = c_options->selectable_bars;
 
@@ -2378,6 +2379,20 @@ static void config_tab_general(GtkWidget *notebook, ConfOptions *c_options)
 		auto *value = static_cast<ColorScheme *>(data);
 		*value = static_cast<ColorScheme>(gtk_drop_down_get_selected(GTK_DROP_DOWN(object)));
 		}), &c_options->color_scheme);
+
+	pref_spacer(group, PREF_PAD_GROUP);
+
+	group = pref_group_new(vbox, FALSE, _("Toolbar buttons"), GTK_ORIENTATION_VERTICAL);
+	const char *toolbar_styles[] = {_("Icons"), _("Text"), _("Icons and text"), nullptr};
+	c_options->toolbar_style = options->toolbar_style;
+	auto *toolbar_style = gtk_drop_down_new_from_strings(toolbar_styles);
+	gtk_drop_down_set_selected(GTK_DROP_DOWN(toolbar_style), c_options->toolbar_style);
+	gtk_widget_set_halign(toolbar_style, GTK_ALIGN_START);
+	gtk_box_append(GTK_BOX(group), toolbar_style);
+	g_signal_connect(toolbar_style, "notify::selected", G_CALLBACK(+[](GObject *object, GParamSpec *, gpointer data)
+		{
+		*static_cast<ToolbarStyle *>(data) = static_cast<ToolbarStyle>(gtk_drop_down_get_selected(GTK_DROP_DOWN(object)));
+		}), &c_options->toolbar_style);
 
 	pref_spacer(group, PREF_PAD_GROUP);
 

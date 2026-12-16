@@ -38,6 +38,12 @@ enum ColorScheme : guint {
 	COLOR_SCHEME_DARK
 };
 
+enum ToolbarStyle : guint {
+	TOOLBAR_STYLE_ICONS = 0,
+	TOOLBAR_STYLE_TEXT,
+	TOOLBAR_STYLE_BOTH
+};
+
 enum ImageClickAction : guint {
 	IMAGE_CLICK_FOCUS = 0,
 	IMAGE_CLICK_NEXT,
@@ -131,6 +137,7 @@ struct ConfOptions
 	gboolean expand_menu_toolbar;
 	gboolean hamburger_menu;
 	ColorScheme color_scheme;
+	ToolbarStyle toolbar_style;
 
 	/* various */
 	gboolean tree_descend_subdirs;

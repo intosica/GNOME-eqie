@@ -267,6 +267,7 @@
     "src/rcfile.cc::write_global_attributes::auto_next_folder": "global.auto_next_folder",
     "src/rcfile.cc::write_global_attributes::circular_selection_lists": "global.circular_selection_lists",
     "src/rcfile.cc::write_global_attributes::color_scheme": "global.color_scheme",
+    "src/rcfile.cc::write_global_attributes::toolbar_style": "global.toolbar_style",
     "src/rcfile.cc::write_global_attributes::dnd_default_action": "global.dnd_default_action",
     "src/rcfile.cc::write_global_attributes::duplicates_match": "global.duplicates_match",
     "src/rcfile.cc::write_global_attributes::duplicates_similarity_threshold": "global.duplicates_similarity_threshold",

@@ -72,7 +72,7 @@ class ReleaseTest(unittest.TestCase):
         self.git('init', '-b', 'master')
         files = {
             'NEWS': 'Geeqie 3.2\nOld release\n',
-            'data/org.geeqie.Geeqie.metainfo.xml.in':
+            'data/io.github.intosica.GnomeEqie.metainfo.xml.in':
                 '<component>\n  <releases>\n    <release version="3.2" date="2026-09-20" />\n  </releases>\n</component>\n',
             'data/man/geeqie.1': 'Old man page\n',
             'doc/docbook/CommandLineOptions.xml': '<old/>\n',
@@ -122,7 +122,7 @@ class ReleaseTest(unittest.TestCase):
         return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
 
     def test_prepare_and_repeat_without_publishing(self):
-        original_metadata = (self.repo / 'data/org.geeqie.Geeqie.metainfo.xml.in').read_bytes()
+        original_metadata = (self.repo / 'data/io.github.intosica.GnomeEqie.metainfo.xml.in').read_bytes()
         for _ in range(2):
             self.run_release()
         archives = list(self.output.glob('*/geeqie-3.3.tar.xz'))
@@ -132,14 +132,14 @@ class ReleaseTest(unittest.TestCase):
             with tarfile.open(archive) as source:
                 names = source.getnames()
                 self.assertFalse(any('/.git' in name or '/build/' in name for name in names))
-                meta = ET.fromstring(source.extractfile('geeqie-3.3/data/org.geeqie.Geeqie.metainfo.xml.in').read())
+                meta = ET.fromstring(source.extractfile('geeqie-3.3/data/io.github.intosica.GnomeEqie.metainfo.xml.in').read())
                 entry = meta.find('releases')[0]
                 self.assertEqual(entry.get('version'), '3.3')
                 self.assertEqual(entry.get('date'), datetime.date.today().isoformat())
                 self.assertEqual(source.extractfile('geeqie-3.3/po/test.po').read(), b'Updated translation\n')
             repo = archive.parent / 'geeqie-3.3'
             self.assertEqual(self.git('show', 'master:po/test.po', cwd=repo), 'Updated translation\n')
-        self.assertEqual((self.repo / 'data/org.geeqie.Geeqie.metainfo.xml.in').read_bytes(), original_metadata)
+        self.assertEqual((self.repo / 'data/io.github.intosica.GnomeEqie.metainfo.xml.in').read_bytes(), original_metadata)
         self.assertFalse(any(name == 'git' and args[0] == 'push' for name, args, _ in self.commands()))
         self.assertEqual(sum(name == 'meson' and args[0] == 'test' for name, args, _ in self.commands()), 4)
         self.assertEqual(sum(name == 'xvfb-run' for name, _, _ in self.commands()), 4)
@@ -177,19 +177,19 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn('Tag v3.2 already exists', result.stderr)
 
     def test_existing_release_metadata_is_preserved(self):
-        metadata = self.repo / 'data/org.geeqie.Geeqie.metainfo.xml.in'
+        metadata = self.repo / 'data/io.github.intosica.GnomeEqie.metainfo.xml.in'
         metadata.write_text(metadata.read_text().replace(
             '<releases>', '<releases>\n    <release version="3.3" date="2026-10-01" />'))
         self.run_release()
         archive = next(self.output.glob('*/geeqie-3.3.tar.xz'))
         with tarfile.open(archive) as source:
-            meta = ET.fromstring(source.extractfile('geeqie-3.3/data/org.geeqie.Geeqie.metainfo.xml.in').read())
+            meta = ET.fromstring(source.extractfile('geeqie-3.3/data/io.github.intosica.GnomeEqie.metainfo.xml.in').read())
             entries = [entry for entry in meta.find('releases') if entry.get('version') == '3.3']
             self.assertEqual(len(entries), 1)
             self.assertEqual(entries[0].get('date'), '2026-10-01')
 
     def test_already_prepared_files_can_be_released(self):
-        metadata = self.repo / 'data/org.geeqie.Geeqie.metainfo.xml.in'
+        metadata = self.repo / 'data/io.github.intosica.GnomeEqie.metainfo.xml.in'
         metadata.write_text(metadata.read_text().replace(
             '<releases>', '<releases>\n    <release version="3.3" date="2026-10-01" />'))
         (self.repo / 'po/test.po').write_text('Updated translation\n')

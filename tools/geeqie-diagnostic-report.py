@@ -30,6 +30,7 @@ PREFERENCES = (
     'hamburger_menu',
     'expand_menu_toolbar',
     'color_scheme',
+    'toolbar_style',
     'tree_descend_subdirs',
     'view_dir_list_single_click_enter',
     'circular_selection_lists',

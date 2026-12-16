@@ -3274,6 +3274,48 @@ void layout_toolbar_clear(LayoutWindow *lw, ToolbarType type)
 		}
 }
 
+/* Menu descriptions are too long for toolbar buttons; others fall back to the description. */
+static const gchar *toolbar_short_label(const gchar *action_name, const gchar *description)
+{
+	static const struct { const gchar *action; const gchar *label; } labels[] = {
+		{"win.main-win-thumbnails", N_("Thumbnails")},
+		{"win.main-win-back", N_("Back")},
+		{"win.main-win-forward", N_("Forward")},
+		{"win.main-win-up", N_("Up")},
+		{"win.main-win-home", N_("Home")},
+		{"win.main-win-refresh", N_("Refresh")},
+		{"win.main-win-zoom-in", N_("Zoom In")},
+		{"win.main-win-zoom-out", N_("Zoom Out")},
+		{"win.main-win-zoom-fit", N_("Fit")},
+		{"win.main-win-zoom-1-1", N_("1:1")},
+		{"app.preferences", N_("Preferences")},
+		{"win.main-win-float-tools", N_("Float")},
+	};
+	for (const auto &l : labels)
+		if (g_strcmp0(action_name, l.action) == 0) return _(l.label);
+	return description ? description : action_name;
+}
+
+/* GNOME style: prefer the theme's symbolic variant of toolbar icons. */
+static GtkWidget *toolbar_icon_new(GtkWidget *widget, const gchar *icon_name)
+{
+	static const struct { const gchar *gq; const gchar *symbolic; } replacements[] = {
+		{PIXBUF_INLINE_ICON_THUMB, "view-grid-symbolic"},
+		{PIXBUF_INLINE_ICON_FLOAT, "view-dual-symbolic"},
+	};
+	for (const auto &r : replacements)
+		if (g_strcmp0(icon_name, r.gq) == 0) icon_name = r.symbolic;
+
+	if (icon_name && !g_str_has_prefix(icon_name, "gq-") && !g_str_has_suffix(icon_name, "-symbolic"))
+		{
+		g_autofree gchar *symbolic = g_strconcat(icon_name, "-symbolic", nullptr);
+		if (gtk_icon_theme_has_icon(gtk_icon_theme_get_for_display(gtk_widget_get_display(widget)), symbolic))
+			return ui_image_new_from_icon_name(symbolic);
+		}
+
+	return ui_image_new_from_icon_name(icon_name);
+}
+
 void layout_toolbar_add(LayoutWindow *lw, ToolbarType type, const gchar *action_name)
 {
 	const gchar *tooltip_text = nullptr;
@@ -3376,8 +3418,28 @@ void layout_toolbar_add(LayoutWindow *lw, ToolbarType type, const gchar *action_
 
 		if (GTK_IS_BUTTON(button))
 			{
-			GtkWidget *image = ui_image_new_from_icon_name(icon_name ? icon_name : get_icon_for_action_name(action_name));
-			gtk_button_set_child(GTK_BUTTON(button), image);
+			const ToolbarStyle style = type == TOOLBAR_MAIN ? options->toolbar_style : TOOLBAR_STYLE_ICONS;
+			const gchar *icon = icon_name ? icon_name : get_icon_for_action_name(action_name);
+			GtkWidget *image = style == TOOLBAR_STYLE_TEXT ? nullptr : toolbar_icon_new(lw->window, icon);
+			GtkWidget *label = nullptr;
+			if (style != TOOLBAR_STYLE_ICONS)
+				{
+				g_autofree gchar *text = g_strdup(toolbar_short_label(action_name, tooltip_text));
+				if (g_str_has_suffix(text, "…")) text[strlen(text) - strlen("…")] = '\0';
+				label = gtk_label_new(text);
+				}
+
+			if (image && label)
+				{
+				GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+				gtk_box_append(GTK_BOX(box), image);
+				gtk_box_append(GTK_BOX(box), label);
+				gtk_button_set_child(GTK_BUTTON(button), box);
+				}
+			else
+				{
+				gtk_button_set_child(GTK_BUTTON(button), image ? image : label);
+				}
 			}
 
 		gtk_box_append(GTK_BOX(lw->toolbar[type]), button);

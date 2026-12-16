@@ -322,6 +322,7 @@ std::string diagnostic_report_create(const LayoutWindow *layout, bool include_ge
 		out << "hamburger_menu=" << static_cast<long long>(options->hamburger_menu) << '\n'; // NOTRANSLATE: Diagnostic field.
 		out << "expand_menu_toolbar=" << static_cast<long long>(options->expand_menu_toolbar) << '\n'; // NOTRANSLATE: Diagnostic field.
 		out << "color_scheme=" << static_cast<long long>(options->color_scheme) << '\n'; // NOTRANSLATE: Diagnostic field.
+		out << "toolbar_style=" << static_cast<long long>(options->toolbar_style) << '\n'; // NOTRANSLATE: Diagnostic field.
 		out << "tree_descend_subdirs=" << static_cast<long long>(options->tree_descend_subdirs) << '\n'; // NOTRANSLATE: Diagnostic field.
 		out << "view_dir_list_single_click_enter=" << static_cast<long long>(options->view_dir_list_single_click_enter) << '\n'; // NOTRANSLATE: Diagnostic field.
 		out << "circular_selection_lists=" << static_cast<long long>(options->circular_selection_lists) << '\n'; // NOTRANSLATE: Diagnostic field.

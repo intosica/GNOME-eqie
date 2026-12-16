@@ -215,7 +215,7 @@ then
 	printf "ERROR: appstreamcli is not installed"
 	exit_status=1
 else
-	if ! result=$(appstreamcli validate ./data/org.geeqie.Geeqie.metainfo.xml.in --pedantic --explain --no-net)
+	if ! result=$(appstreamcli validate ./data/io.github.intosica.GnomeEqie.metainfo.xml.in --pedantic --explain --no-net)
 	then
 		exit_status=1
 		status="Error"
@@ -230,7 +230,7 @@ else
 		fi
 	fi
 
-	printf "%s: appstreamcli in org.geeqie.Geeqie.metainfo.xml.in: \n%s\n" "$status" "$result"
+	printf "%s: appstreamcli in io.github.intosica.GnomeEqie.metainfo.xml.in: \n%s\n" "$status" "$result"
 fi
 
 # xml files lint
