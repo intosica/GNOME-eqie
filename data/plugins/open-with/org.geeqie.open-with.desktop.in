@@ -4,7 +4,7 @@ Type=Application
 Name=Open With
 Comment=Call the gtk application chooser dialog
 
-Exec=geeqie --action=OpenWith %f
+Exec=gnome-eqie --action=OpenWith %f
 
 # Desktop files that are usable only in Geeqie should be marked like this:
 Categories=X-Geeqie;Graphics;
@@ -13,4 +13,4 @@ OnlyShowIn=X-Geeqie;
 # It can be made verbose
 # X-Geeqie-Verbose=true
 
-Icon=geeqie
+Icon=io.github.intosica.GnomeEqie

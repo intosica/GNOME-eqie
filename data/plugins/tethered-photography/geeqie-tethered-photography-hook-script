@@ -7,8 +7,8 @@
 # shellcheck disable=SC2154
 if [ "$ACTION" = "download" ]
 then
-	notify-send --expire-time=4000 "$ARGUMENT"  --icon=geeqie
-	geeqie --File="$PWD/$ARGUMENT"
+	notify-send --expire-time=4000 "$ARGUMENT"  --icon=io.github.intosica.GnomeEqie
+	gnome-eqie --File="$PWD/$ARGUMENT"
 fi
 
 exit 0

@@ -12,4 +12,4 @@ OnlyShowIn=X-Geeqie;
 # It can be made verbose
 #X-Geeqie-Verbose=true
 
-Icon=geeqie
+Icon=io.github.intosica.GnomeEqie

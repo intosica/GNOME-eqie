@@ -10,4 +10,4 @@ TryExec=zenity
 Categories=X-Geeqie;Graphics;
 OnlyShowIn=X-Geeqie;
 X-Geeqie-Verbose=true
-Icon=geeqie
+Icon=io.github.intosica.GnomeEqie

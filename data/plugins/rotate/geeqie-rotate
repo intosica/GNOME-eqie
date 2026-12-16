@@ -52,7 +52,7 @@ gq_exiftran()
 {
 	if ! [ -x "$(command -v exiftran)" ]
 	then
-		zenity --title="Geeqie rotate" --info --text="Exiftran is not installed" --window-icon=/usr/local/share/icons/hicolor/scalable/apps/geeqie.svg 2> /dev/null
+		zenity --title="Geeqie rotate" --info --text="Exiftran is not installed" --window-icon=/usr/local/share/icons/hicolor/scalable/apps/io.github.intosica.GnomeEqie.svg 2> /dev/null
 		exit 0
 	fi
 
@@ -63,7 +63,7 @@ gq_exiv2()
 {
 	if ! [ -x "$(command -v exiv2)" ]
 	then
-		zenity --title="Geeqie rotate" --info --text="Exiv2 is not installed" --window-icon=/usr/local/share/icons/hicolor/scalable/apps/geeqie.svg 2> /dev/null
+		zenity --title="Geeqie rotate" --info --text="Exiv2 is not installed" --window-icon=/usr/local/share/icons/hicolor/scalable/apps/io.github.intosica.GnomeEqie.svg 2> /dev/null
 		exit 0
 	fi
 
@@ -74,7 +74,7 @@ gq_mogrify()
 {
 	if ! [ -x "$(command -v mogrify)" ]
 	then
-		zenity --title="Geeqie rotate" --info --text="ImageMagick is not installed" --window-icon=/usr/local/share/icons/hicolor/scalable/apps/geeqie.svg 2> /dev/null
+		zenity --title="Geeqie rotate" --info --text="ImageMagick is not installed" --window-icon=/usr/local/share/icons/hicolor/scalable/apps/io.github.intosica.GnomeEqie.svg 2> /dev/null
 		exit 0
 	fi
 
@@ -258,7 +258,7 @@ do
 	then
 		# we got only one file for each group, typically the main one
 		# get the sidecars:
-		geeqie --get-sidecars="$file" | while read -r sidecar
+		gnome-eqie --get-sidecars="$file" | while read -r sidecar
 		do
 			# the main file is included in the sidecar file list, no special handling is required
 			[ ! -w "$sidecar" ] && exit 5

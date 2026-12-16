@@ -14,7 +14,7 @@ trap 'exit 1' HUP INT TERM
 for file in "$@"
 do
 	# Capture the query separately so a failed producer cannot look successful.
-	if ! geeqie --get-sidecars="$file" > "$group_list"
+	if ! gnome-eqie --get-sidecars="$file" > "$group_list"
 	then
 		printf 'Cannot read grouped files for: %s\n' "$file" >&2
 		exit 1
@@ -31,7 +31,7 @@ do
 			printf 'Empty grouped filename returned for: %s\n' "$file" >&2
 			exit 1
 		fi
-		if ! destination=$(geeqie --get-destination="$sidecar")
+		if ! destination=$(gnome-eqie --get-destination="$sidecar")
 		then
 			printf 'Cannot read symlink destination for: %s\n' "$sidecar" >&2
 			exit 1

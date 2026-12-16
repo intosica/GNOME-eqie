@@ -104,7 +104,7 @@ do
 		# The remote grouping protocol is line-delimited; refuse ambiguous paths.
 		case "$source" in *'
 '*) printf 'Error: Group lookup cannot handle a newline in a filename.\n' >&2; result=1; continue ;; *) ;; esac
-		if ! geeqie --get-sidecars="$source" > "$work_dir/group"
+		if ! gnome-eqie --get-sidecars="$source" > "$work_dir/group"
 		then
 			printf 'Error: Cannot query group: %s\n' "$source" >&2
 			result=1

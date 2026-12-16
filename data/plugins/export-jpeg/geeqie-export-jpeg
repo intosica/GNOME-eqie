@@ -191,7 +191,7 @@ export_image()
 
 		if echo "$base_name" | grep --quiet --ignore-case "\.jpeg$" || echo "$base_name" | grep --quiet --ignore-case "\.jpg$"
 		then
-			render_str=$(geeqie --get-render-intent)
+			render_str=$(gnome-eqie --get-render-intent)
 
 			case $render_str in
 				"Perceptual")
@@ -224,7 +224,7 @@ export_image()
 			fi
 		fi
 
-		geeqie --view="$tmpdir/"
+		gnome-eqie --view="$tmpdir/"
 	fi
 
 }
