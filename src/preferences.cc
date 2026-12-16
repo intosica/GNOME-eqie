@@ -19,6 +19,8 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
+#include <adwaita.h>
+
 #include "preferences.h"
 
 #include <algorithm>
@@ -4213,19 +4215,20 @@ static GtkWidget *config_window_create(LayoutWindow *lw, ConfOptions *c_options)
 		}
 	gtk_window_set_resizable(GTK_WINDOW(configwindow), TRUE);
 
-	GtkWidget *win_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, PREF_PAD_SPACE);
-	gtk_widget_set_margin_top(win_vbox, PREF_PAD_BORDER);
-	gtk_widget_set_margin_bottom(win_vbox, PREF_PAD_BORDER);
-	gtk_widget_set_margin_start(win_vbox, PREF_PAD_BORDER);
-	gtk_widget_set_margin_end(win_vbox, PREF_PAD_BORDER);
+	/* GNOME style: header bar with Cancel/OK, page list in a sidebar. The notebook stays as the page stack. */
+	GtkWidget *header = adw_header_bar_new();
+	adw_header_bar_set_show_end_title_buttons(ADW_HEADER_BAR(header), FALSE);
+	adw_header_bar_set_show_start_title_buttons(ADW_HEADER_BAR(header), FALSE);
+	gtk_window_set_titlebar(GTK_WINDOW(configwindow), header);
+
+	GtkWidget *win_vbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	gtk_window_set_child(GTK_WINDOW(configwindow), win_vbox);
 
 	GtkWidget *notebook = gtk_notebook_new();
-	gtk_notebook_set_tab_pos(GTK_NOTEBOOK(notebook), GTK_POS_LEFT);
-	gtk_notebook_set_scrollable(GTK_NOTEBOOK(notebook), TRUE);
-	gtk_widget_set_hexpand(notebook, gtk_orientable_get_orientation(GTK_ORIENTABLE(GTK_BOX(win_vbox))) == GTK_ORIENTATION_HORIZONTAL ? TRUE : FALSE);
-	gtk_widget_set_vexpand(notebook, gtk_orientable_get_orientation(GTK_ORIENTABLE(GTK_BOX(win_vbox))) == GTK_ORIENTATION_VERTICAL ? TRUE : FALSE);
-	gtk_box_append(GTK_BOX(win_vbox), notebook);
+	gtk_notebook_set_show_tabs(GTK_NOTEBOOK(notebook), FALSE);
+	gtk_notebook_set_show_border(GTK_NOTEBOOK(notebook), FALSE);
+	gtk_widget_set_hexpand(notebook, TRUE);
+	gtk_widget_set_vexpand(notebook, TRUE);
 
 	config_tab_general(notebook, c_options);
 	config_tab_image(notebook, c_options);
@@ -4244,19 +4247,46 @@ static GtkWidget *config_window_create(LayoutWindow *lw, ConfOptions *c_options)
 
 	gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook), lw->options.preferences_window.page_number);
 
-	GtkWidget *hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, PREF_PAD_BUTTON_GAP);
-	gtk_widget_set_halign(hbox, GTK_ALIGN_END);
-	gtk_box_append(GTK_BOX(win_vbox), hbox);
+	GtkWidget *sidebar = gtk_list_box_new();
+	gtk_widget_add_css_class(sidebar, "navigation-sidebar");
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(sidebar), GTK_SELECTION_BROWSE);
+	const gint pages = gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook));
+	for (gint i = 0; i < pages; i++)
+		{
+		GtkWidget *label = gtk_label_new(gtk_notebook_get_tab_label_text(GTK_NOTEBOOK(notebook), gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook), i)));
+		gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+		gtk_widget_set_margin_top(label, 6);
+		gtk_widget_set_margin_bottom(label, 6);
+		gtk_list_box_append(GTK_LIST_BOX(sidebar), label);
+		}
+	g_signal_connect(sidebar, "row-selected", G_CALLBACK(+[](GtkListBox *, GtkListBoxRow *row, gpointer data)
+		{
+		if (row) gtk_notebook_set_current_page(GTK_NOTEBOOK(data), gtk_list_box_row_get_index(row));
+		}), notebook);
+	gtk_list_box_select_row(GTK_LIST_BOX(sidebar), gtk_list_box_get_row_at_index(GTK_LIST_BOX(sidebar), lw->options.preferences_window.page_number));
 
-	pref_button_new(hbox, GQ_ICON_HELP, _("Help"),
-	                G_CALLBACK(config_window_help_cb), notebook);
+	GtkWidget *sidebar_scrolled = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sidebar_scrolled), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sidebar_scrolled), sidebar);
+	gtk_widget_set_size_request(sidebar_scrolled, 180, -1);
+	gtk_box_append(GTK_BOX(win_vbox), sidebar_scrolled);
+	gtk_box_append(GTK_BOX(win_vbox), gtk_separator_new(GTK_ORIENTATION_VERTICAL));
+	gtk_box_append(GTK_BOX(win_vbox), notebook);
 
-	pref_button_new(hbox, GQ_ICON_CANCEL, _("Cancel"),
-	                G_CALLBACK(config_window_close_cb), nullptr);
+	GtkWidget *cancel = gtk_button_new_with_mnemonic(_("_Cancel"));
+	g_signal_connect(cancel, "clicked", G_CALLBACK(config_window_close_cb), nullptr);
+	adw_header_bar_pack_start(ADW_HEADER_BAR(header), cancel);
 
-	GtkWidget *button = pref_button_new(hbox, GQ_ICON_OK, "OK",
-	                                    G_CALLBACK(config_window_ok_cb), notebook);
+	GtkWidget *button = gtk_button_new_with_mnemonic(_("_OK"));
+	gtk_widget_add_css_class(button, "suggested-action");
+	g_signal_connect(button, "clicked", G_CALLBACK(config_window_ok_cb), notebook);
+	adw_header_bar_pack_end(ADW_HEADER_BAR(header), button);
 	gtk_window_set_default_widget(GTK_WINDOW(configwindow), button);
+
+	GtkWidget *help = gtk_button_new_from_icon_name("help-about-symbolic");
+	gtk_widget_set_tooltip_text(help, _("Help"));
+	g_signal_connect(help, "clicked", G_CALLBACK(config_window_help_cb), notebook);
+	adw_header_bar_pack_end(ADW_HEADER_BAR(header), help);
 
 	return configwindow;
 }
