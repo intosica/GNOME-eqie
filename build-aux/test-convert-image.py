@@ -49,7 +49,7 @@ esac
                                       env=environment, capture_output=True, text=True,
                                       check=False)
 
-            geeqie = tools / 'geeqie'
+            geeqie = tools / 'gnome-eqie'
             geeqie.write_text('#!/bin/sh\ncat "$CONVERT_TEST_GROUP"\n')
             geeqie.chmod(0o755)
             for stage in ('source', 'size'):

@@ -27,7 +27,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="geeqie-rotation-") as directory:
         binary_directory = Path(directory) / "bin"
         binary_directory.mkdir()
-        geeqie = binary_directory / "geeqie"
+        geeqie = binary_directory / "gnome-eqie"
         geeqie.write_text('#!/bin/sh\nprintf "%s\\n" "${1#--get-sidecars=}"\n')
         geeqie.chmod(0o700)
         environment = dict(os.environ, HOME=directory,

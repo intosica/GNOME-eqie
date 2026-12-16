@@ -26,7 +26,7 @@ class SymlinkPlugin(unittest.TestCase):
         self.destination = self.source / ".."
         self.binary = self.root / "bin"
         self.binary.mkdir()
-        remote = self.binary / "geeqie"
+        remote = self.binary / "gnome-eqie"
         remote.write_text("#!" + sys.executable + "\n" + r'''
 import json, os, sys
 from pathlib import Path

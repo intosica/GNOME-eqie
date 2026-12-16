@@ -55,7 +55,7 @@ esac
             script('mogrify', '''[ "$1" = -rotate ] && [ "$2" = 90 ] || exit 1
 printf 'rotate\\n' >> "$TEST_LOG"
 ''')
-            script('geeqie', '''case "$1" in
+            script('gnome-eqie', '''case "$1" in
 --view=*) printf 'view\\n' >> "$TEST_LOG" ;;
 *) printf 'Perceptual\\n' ;;
 esac
