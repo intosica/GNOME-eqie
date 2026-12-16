@@ -1329,6 +1329,7 @@ static void layout_status_setup(LayoutWindow *lw, GtkWidget *box, gboolean small
 		lw->info_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 		DEBUG_NAME(lw->info_box);
 		}
+	gtk_widget_add_css_class(lw->info_box, "status-bar");
 	gtk_widget_set_valign(lw->info_box, GTK_ALIGN_START);
 	gtk_box_append(GTK_BOX(box), lw->info_box);
 
