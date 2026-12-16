@@ -4283,7 +4283,7 @@ static GtkWidget *config_window_create(LayoutWindow *lw, ConfOptions *c_options)
 	adw_header_bar_pack_end(ADW_HEADER_BAR(header), button);
 	gtk_window_set_default_widget(GTK_WINDOW(configwindow), button);
 
-	GtkWidget *help = gtk_button_new_from_icon_name("help-about-symbolic");
+	GtkWidget *help = ui_button_new_from_icon_name(GQ_ICON_HELP);
 	gtk_widget_set_tooltip_text(help, _("Help"));
 	g_signal_connect(help, "clicked", G_CALLBACK(config_window_help_cb), notebook);
 	adw_header_bar_pack_end(ADW_HEADER_BAR(header), help);
