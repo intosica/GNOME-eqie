@@ -22,3 +22,6 @@ README.html
 .vscode
 meson.build.user
 __pycache__
+.flatpak-builder/
+build-flatpak/
+*.flatpak

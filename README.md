@@ -33,7 +33,13 @@ cd GNOME-eqie
 
 To install: `meson setup build && sudo ninja -C build install`.
 
-A Flatpak package is planned.
+A Flatpak manifest is included. To build and install it:
+
+```sh
+flatpak-builder --user --install --force-clean build-flatpak io.github.intosica.GnomeEqie.yml
+```
+
+Some optional formats and features, such as PDF, RAW and HEIF extras, depend on libraries the GNOME runtime may not include.
 
 ## Development
 

@@ -11,5 +11,7 @@ data=${XDG_DATA_HOME:-$HOME/.local/share}
 mkdir -p "$data/applications" "$data/icons/hicolor/scalable/apps"
 cp "$dir/data/icons/svg/org.geeqie.Geeqie.svg" "$data/icons/hicolor/scalable/apps/io.github.intosica.GnomeEqie.svg"
 sed "s|^Exec=gnome-eqie|Exec=\"$dir/run.sh\"|" "$dir/build/io.github.intosica.GnomeEqie.desktop" > "$data/applications/io.github.intosica.GnomeEqie.desktop"
+# GNOME Shell rescans the icon theme only when its top folder changes.
+touch "$data/icons/hicolor"
 
 PATH="$dir/build/src:$PATH" exec "$dir/build/src/gnome-eqie" "$@"

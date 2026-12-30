@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+app-id: io.github.intosica.GnomeEqie
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: gnome-eqie
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # an image organizer moves, renames and trashes files anywhere the user points it
+  - --filesystem=host
+  - --talk-name=org.gtk.vfs.*
+  - --filesystem=xdg-run/gvfsd
+modules:
+  - name: exiv2
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_LIBDIR=lib
+      - -DEXIV2_BUILD_EXIV2_COMMAND=OFF
+      - -DEXIV2_BUILD_SAMPLES=OFF
+      - -DEXIV2_ENABLE_INIH=OFF
+      - -DEXIV2_ENABLE_BROTLI=OFF
+    sources:
+      - type: git
+        url: https://github.com/Exiv2/exiv2
+        tag: v0.28.9
+        commit: b0859fc61fea5dedfc898aece6b15893ddf4314e
+  - name: gnome-eqie
+    buildsystem: meson
+    sources:
+      - type: dir
+        path: .
+        skip:
+          - build
+          - reference
+          - .flatpak-builder
+          - build-flatpak

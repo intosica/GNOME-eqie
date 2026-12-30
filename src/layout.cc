@@ -648,6 +648,14 @@ static void layout_hamburger_menu_set_window(LayoutWindow *lw, GtkWidget *window
 		header = gtk_header_bar_new();
 		gtk_header_bar_set_show_title_buttons(GTK_HEADER_BAR(header), TRUE);
 		gtk_window_set_titlebar(GTK_WINDOW(window), header);
+
+		/* A long file name must not push the toolbar buttons out of view. */
+		auto *title = gtk_label_new(nullptr);
+		gtk_widget_add_css_class(title, "title");
+		gtk_label_set_ellipsize(GTK_LABEL(title), PANGO_ELLIPSIZE_MIDDLE);
+		gtk_label_set_max_width_chars(GTK_LABEL(title), 30);
+		g_object_bind_property(window, "title", title, "label", G_BINDING_SYNC_CREATE);
+		gtk_header_bar_set_title_widget(GTK_HEADER_BAR(header), title);
 		}
 
 	auto *button = lw->hamburger_menu_button;
