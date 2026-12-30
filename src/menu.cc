@@ -58,7 +58,7 @@ void submenu_add_move_history(GMenu *menu, const gchar *action_name)
 	const auto *history = history_list_peek("move_copy");
 	if (!history) return;
 
-	constexpr gint max_entries = 10;
+	constexpr gint max_entries = 15;
 	g_autoptr(GMenu) recent = g_menu_new();
 
 	for (const auto &path : *history)

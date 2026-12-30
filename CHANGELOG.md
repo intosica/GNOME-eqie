@@ -6,9 +6,10 @@ First GNOME-eqie changes, on top of Geeqie 3.6.
 
 ### Added
 - **Move to** submenu with recent destinations and **Clear history**.
+- Move and Copy dialogs have an editable destination path, the last 15 folders and a clear button.
 - Toolbar button style: icons, text, or icons and text.
 - "Preferences saved" toast.
-- `run.sh` launcher and `tools/screenshots.py`.
+- `run.sh` launcher, which also registers the app and its icon for the current user and `tools/screenshots.py`.
 
 ### Changed
 - libadwaita application, header bar, Preferences and About windows.

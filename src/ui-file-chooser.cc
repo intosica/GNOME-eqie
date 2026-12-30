@@ -23,6 +23,7 @@
 #include "layout.h"
 #include "log.h"
 #include "main-defines.h"
+#include "misc.h"
 #include "options.h"
 #include "pixbuf-util.h"
 #include "ui-fileops.h"
@@ -48,7 +49,8 @@ struct PendingFileDialog
 	guint preview_timer_id;
 	gboolean finished;
 	gboolean accept_existing;
-	GtkWidget *destination_label;
+	GtkWidget *destination_entry;
+	gchar *synced_path; /**< chooser selection last copied to destination_entry */
 	GFile *navigation_child;
 	GList *selection_models;
 };
@@ -559,11 +561,103 @@ GtkWidget *find_file_list(GtkWidget *widget)
 
 void update_destination(PendingFileDialog *pending)
 {
-	if (!pending->destination_label) return;
+	if (!pending->destination_entry) return;
 	g_autoptr(GFile) file = get_selected_file(pending);
 	g_autofree gchar *path = file ? g_file_get_parse_name(file) : nullptr;
-	g_autofree gchar *text = g_strdup_printf(_("Destination: %s"), path ? path : "");
-	gtk_label_set_text(GTK_LABEL(pending->destination_label), text);
+
+	/* only on a chooser change, so a typed path is not overwritten */
+	if (g_strcmp0(path, pending->synced_path) == 0) return;
+	g_free(pending->synced_path);
+	pending->synced_path = g_strdup(path);
+	gtk_editable_set_text(GTK_EDITABLE(pending->destination_entry), path ? path : "");
+}
+
+void go_to_folder(PendingFileDialog *pending, const gchar *path)
+{
+	if (!path || !isdir(path)) return;
+
+	g_autoptr(GFile) folder = g_file_new_for_path(path);
+#ifndef SHOW_ALL_DEPRECATED_WARNINGS
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+#endif
+	gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(pending->chooser), folder, nullptr);
+#ifndef SHOW_ALL_DEPRECATED_WARNINGS
+	G_GNUC_END_IGNORE_DEPRECATIONS
+#endif
+	gtk_editable_set_text(GTK_EDITABLE(pending->destination_entry), path);
+}
+
+void destination_activate_cb(GtkEntry *entry, gpointer data)
+{
+	g_autofree gchar *path = expand_tilde(gtk_editable_get_text(GTK_EDITABLE(entry)));
+	go_to_folder(static_cast<PendingFileDialog *>(data), path);
+}
+
+void history_item_clicked_cb(GtkButton *button, gpointer data)
+{
+	gtk_popover_popdown(GTK_POPOVER(gtk_widget_get_ancestor(GTK_WIDGET(button), GTK_TYPE_POPOVER)));
+	go_to_folder(static_cast<PendingFileDialog *>(data), gtk_button_get_label(button));
+}
+
+/* rebuilt each time it opens, so it always matches the history */
+void history_popup_cb(GtkMenuButton *menu_button, gpointer data)
+{
+	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	const auto *history = history_list_peek(static_cast<const gchar *>(g_object_get_data(G_OBJECT(menu_button), "history-key")));
+
+	if (history)
+		{
+		for (const auto &path : *history)
+			{
+			GtkWidget *item = gtk_button_new_with_label(path.c_str());
+			gtk_widget_add_css_class(item, "flat");
+			gtk_widget_set_halign(gtk_button_get_child(GTK_BUTTON(item)), GTK_ALIGN_START);
+			g_signal_connect(item, "clicked", G_CALLBACK(history_item_clicked_cb), data);
+			gtk_box_append(GTK_BOX(box), item);
+			}
+		}
+	if (!gtk_widget_get_first_child(box)) gtk_box_append(GTK_BOX(box), gtk_label_new(_("No history")));
+
+	gtk_popover_set_child(gtk_menu_button_get_popover(menu_button), box);
+}
+
+void history_clear_clicked_cb(GtkButton *button, gpointer)
+{
+	const auto *key = static_cast<const gchar *>(g_object_get_data(G_OBJECT(button), "history-key"));
+	while (const gchar *path = history_list_find_last_path_by_key(key))
+		{
+		g_autofree gchar *copy = g_strdup(path);
+		history_list_item_change(key, copy, nullptr);
+		}
+}
+
+GtkWidget *create_destination_bar(PendingFileDialog *pending, const gchar *history_key)
+{
+	GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+
+	pending->destination_entry = gtk_entry_new();
+	gtk_widget_set_hexpand(pending->destination_entry, TRUE);
+	g_signal_connect(pending->destination_entry, "activate", G_CALLBACK(destination_activate_cb), pending);
+	gtk_box_append(GTK_BOX(bar), pending->destination_entry);
+
+	if (history_key)
+		{
+		GtkWidget *history = gtk_menu_button_new();
+		gtk_widget_set_tooltip_text(history, _("Recent folders"));
+		gtk_menu_button_set_direction(GTK_MENU_BUTTON(history), GTK_ARROW_UP);
+		gtk_menu_button_set_popover(GTK_MENU_BUTTON(history), gtk_popover_new());
+		g_object_set_data_full(G_OBJECT(history), "history-key", g_strdup(history_key), g_free);
+		gtk_menu_button_set_create_popup_func(GTK_MENU_BUTTON(history), history_popup_cb, pending, nullptr);
+		gtk_box_append(GTK_BOX(bar), history);
+
+		GtkWidget *clear = gtk_button_new_from_icon_name("edit-clear-all-symbolic");
+		gtk_widget_set_tooltip_text(clear, _("Clear history"));
+		g_object_set_data_full(G_OBJECT(clear), "history-key", g_strdup(history_key), g_free);
+		g_signal_connect(clear, "clicked", G_CALLBACK(history_clear_clicked_cb), nullptr);
+		gtk_box_append(GTK_BOX(bar), clear);
+		}
+
+	return bar;
 }
 
 void folder_selection_changed_cb(GtkSelectionModel *model, guint, guint, gpointer data)
@@ -698,14 +792,28 @@ void finish_file_dialog(PendingFileDialog *pending, gint response_id)
 		return;
 		}
 
-	pending->finished = TRUE;
-	g_clear_handle_id(&pending->preview_timer_id, g_source_remove);
-
 	g_autoptr(GFile) file = nullptr;
 	if (response_id == GTK_RESPONSE_ACCEPT || response_id == FILE_DIALOG_RESPONSE_ALTERNATE)
 		{
-		file = get_selected_file(pending);
+		if (pending->destination_entry)
+			{
+			/* the folder shown in the entry is the one used; keep the dialog open if it is not one */
+			g_autofree gchar *path = expand_tilde(gtk_editable_get_text(GTK_EDITABLE(pending->destination_entry)));
+			if (!isdir(path))
+				{
+				gtk_widget_add_css_class(pending->destination_entry, "error");
+				return;
+				}
+			file = g_file_new_for_path(path);
+			}
+		else
+			{
+			file = get_selected_file(pending);
+			}
 		}
+
+	pending->finished = TRUE;
+	g_clear_handle_id(&pending->preview_timer_id, g_source_remove);
 
 	FileDialogCallback callback = response_id == FILE_DIALOG_RESPONSE_ALTERNATE && pending->alternate_callback
 	                            ? pending->alternate_callback : pending->callback;
@@ -783,6 +891,7 @@ void file_dialog_destroy_cb(GtkWidget *, gpointer data)
 	if (pending->preview_timer_id) g_source_remove(pending->preview_timer_id);
 
 	g_free(pending->preview_path);
+	g_free(pending->synced_path);
 	g_clear_object(&pending->navigation_child);
 	for (GList *work = pending->selection_models; work; work = work->next)
 		g_signal_handlers_disconnect_by_data(work->data, pending);
@@ -1010,10 +1119,7 @@ void file_dialog_show(const FileDialogData &fdd)
 	gtk_box_append(GTK_BOX(content), create_dialog_content(pending));
 	if (fdd.action == FileDialogAction::SELECT_FOLDER)
 		{
-		pending->destination_label = gtk_label_new(nullptr);
-		gtk_label_set_xalign(GTK_LABEL(pending->destination_label), 0.0);
-		gtk_label_set_ellipsize(GTK_LABEL(pending->destination_label), PANGO_ELLIPSIZE_MIDDLE);
-		gtk_box_append(GTK_BOX(content), pending->destination_label);
+		gtk_box_append(GTK_BOX(content), create_destination_bar(pending, fdd.history_key));
 		connect_folder_navigation(pending->chooser, pending);
 		}
 	if (fdd.checkbox_text && fdd.checkbox_value)
