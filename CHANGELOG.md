@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2 - 2026-12-30
+
+### Fixed
+- File and folder dialogs: a long path no longer cuts off the current folder in the path bar.
+
 ## 1.1 - 2026-12-30
 
 ### Changed

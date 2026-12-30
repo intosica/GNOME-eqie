@@ -27,6 +27,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.2" date="2026-12-30">
+      <description>
+        <p>File and folder dialogs no longer cut off the current folder in long paths.</p>
+      </description>
+    </release>
     <release version="1.1" date="2026-12-30">
       <description>
         <p>Faster with large folders and large images, menus that scroll correctly, and a working Open With plugin.</p>

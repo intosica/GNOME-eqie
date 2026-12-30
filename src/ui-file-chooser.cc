@@ -723,6 +723,31 @@ void connect_folder_navigation(GtkWidget *widget, PendingFileDialog *pending)
 		connect_folder_navigation(child, pending);
 }
 
+/* GtkPathBar never scrolls itself, so a long path cuts off the current folder. */
+void keep_path_end_visible(GtkWidget *widget)
+{
+	if (g_str_equal(G_OBJECT_TYPE_NAME(widget), "GtkPathBar")) // NOTRANSLATE: type name
+		{
+		GtkWidget *scrolled = gtk_widget_get_first_child(widget);
+		if (!GTK_IS_SCROLLED_WINDOW(scrolled)) return;
+		GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment(GTK_SCROLLED_WINDOW(scrolled));
+		/* "changed" is a size change only; scrolling by hand is left alone.
+		 * It is emitted during allocation, so scroll once that is over. */
+		g_signal_connect(adjustment, "changed", G_CALLBACK(+[](GtkAdjustment *adj, gpointer)
+			{
+			g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, +[](gpointer data) -> gboolean
+				{
+				auto *adj = static_cast<GtkAdjustment *>(data);
+				gtk_adjustment_set_value(adj, gtk_adjustment_get_upper(adj));
+				return G_SOURCE_REMOVE;
+				}, g_object_ref(adj), g_object_unref);
+			}), nullptr);
+		return;
+		}
+
+	for (GtkWidget *child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child))
+		keep_path_end_visible(child);
+}
 
 GFile *get_selected_file(PendingFileDialog *pending)
 {
@@ -1117,6 +1142,7 @@ void file_dialog_show(const FileDialogData &fdd)
 		gtk_box_append(GTK_BOX(content), button);
 		}
 	gtk_box_append(GTK_BOX(content), create_dialog_content(pending));
+	keep_path_end_visible(pending->chooser);
 	if (fdd.action == FileDialogAction::SELECT_FOLDER)
 		{
 		gtk_box_append(GTK_BOX(content), create_destination_bar(pending, fdd.history_key));
