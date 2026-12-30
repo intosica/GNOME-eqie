@@ -650,7 +650,7 @@ GtkWidget *create_destination_bar(PendingFileDialog *pending, const gchar *histo
 		gtk_menu_button_set_create_popup_func(GTK_MENU_BUTTON(history), history_popup_cb, pending, nullptr);
 		gtk_box_append(GTK_BOX(bar), history);
 
-		GtkWidget *clear = gtk_button_new_from_icon_name("edit-clear-all-symbolic");
+		GtkWidget *clear = ui_button_new_from_icon_name(GQ_ICON_CLEAR);
 		gtk_widget_set_tooltip_text(clear, _("Clear history"));
 		g_object_set_data_full(G_OBJECT(clear), "history-key", g_strdup(history_key), g_free);
 		g_signal_connect(clear, "clicked", G_CALLBACK(history_clear_clicked_cb), nullptr);
