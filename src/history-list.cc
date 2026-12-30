@@ -348,6 +348,11 @@ static HistoryList &history_list_get_by_key(const gchar *key)
 	return history_list_map[key];
 }
 
+const std::list<std::string> *history_list_peek(const gchar *key)
+{
+	return history_list_find_by_key(key);
+}
+
 const gchar *history_list_find_last_path_by_key(const gchar *key)
 {
 	HistoryList *items = history_list_find_by_key(key);

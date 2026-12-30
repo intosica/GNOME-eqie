@@ -3154,6 +3154,8 @@ static gboolean file_util_transfer_folder(GList *list, const gchar *dest_path, G
  */
 void file_util_move_simple(GList *list, const gchar *dest_path, GtkWidget *parent)
 {
+	if (dest_path && isdir(dest_path)) history_list_add_to_key("move_copy", dest_path, -1);
+
 	if (file_util_transfer_folder(list, dest_path, parent, TRUE)) return;
 	file_util_move_full(nullptr, list, dest_path, parent, UtilityPhase::ENTERING);
 }

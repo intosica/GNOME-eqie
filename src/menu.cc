@@ -22,6 +22,8 @@
 #include "menu.h"
 
 #include "collect-io.h"
+#include "history-list.h"
+#include "intl.h"
 #include "main-defines.h"
 #include "ui-fileops.h"
 #include "ui-menu.h"
@@ -49,6 +51,38 @@ void submenu_add_collections_new(GMenu *menu, const gchar *action_name)
 		}
 
 	g_list_free_full(collection_list, g_free);
+}
+
+void submenu_add_move_history(GMenu *menu, const gchar *action_name)
+{
+	const auto *history = history_list_peek("move_copy");
+	if (!history) return;
+
+	constexpr gint max_entries = 10;
+	g_autoptr(GMenu) recent = g_menu_new();
+
+	for (const auto &path : *history)
+		{
+		if (g_menu_model_get_n_items(G_MENU_MODEL(recent)) >= max_entries) break;
+		if (!isdir(path.c_str())) continue;
+
+		g_autofree gchar *text = g_strdup_printf("%s (%s)", filename_from_path(path.c_str()), path.c_str());
+		g_auto(GStrv) parts = g_strsplit(text, "_", -1);
+		g_autofree gchar *label = g_strjoinv("__", parts); /* not a mnemonic */
+		g_autoptr(GMenuItem) item = g_menu_item_new(label, nullptr);
+		g_menu_item_set_action_and_target_value(item, action_name, g_variant_new_string(path.c_str()));
+		g_menu_append_item(recent, item);
+		}
+
+	if (g_menu_model_get_n_items(G_MENU_MODEL(recent)) == 0) return;
+
+	g_menu_prepend_section(menu, _("Recent"), G_MENU_MODEL(recent));
+
+	g_autoptr(GMenu) clear = g_menu_new();
+	g_autoptr(GMenuItem) item = g_menu_item_new(_("Clear history"), nullptr);
+	g_menu_item_set_action_and_target_value(item, action_name, g_variant_new_string(""));
+	g_menu_append_item(clear, item);
+	g_menu_append_section(menu, nullptr, G_MENU_MODEL(clear));
 }
 
 /*

@@ -806,6 +806,19 @@ static void layout_image_pop_menu_delete_cb(GSimpleAction *, GVariant *, gpointe
 	file_util_delete(nullptr, g_steal_pointer(&list), layout_image_popup_click_parent(lw), safe_delete, pane_selection);
 }
 
+static void layout_image_pop_menu_move_to_cb(GSimpleAction *, GVariant *parameter, gpointer data)
+{
+	auto lw = static_cast<LayoutWindow *>(data);
+	const gchar *path = g_variant_get_string(parameter, nullptr);
+	if (!*path)
+		{
+		history_list_free_key("move_copy");
+		return;
+		}
+
+	file_util_move_simple(layout_image_context_list(lw), path, layout_image_popup_click_parent(lw));
+}
+
 static void layout_image_pop_menu_collections_cb(GSimpleAction *, GVariant *parameter, gpointer data)
 {
 	auto lw = static_cast<LayoutWindow *>(data);
@@ -954,6 +967,7 @@ static GtkWidget *layout_image_pop_menu(LayoutWindow *lw, GtkWidget *parent, gdo
 
 	GMenu *collections_menu = G_MENU(gtk_builder_get_object(builder, "collections-submenu"));
 	submenu_add_collections_new(collections_menu, "win.layout-image-collections");
+	submenu_add_move_history(G_MENU(gtk_builder_get_object(builder, "move-to-submenu")), "win.layout-image-move-to");
 
 	layout_image_pop_menu_set_enabled(lw, "layout-image-plugin-run", has_selection);
 	layout_image_pop_menu_set_enabled(lw, "layout-image-alter", has_selection);
@@ -962,6 +976,7 @@ static GtkWidget *layout_image_pop_menu(LayoutWindow *lw, GtkWidget *parent, gdo
 	layout_image_pop_menu_set_enabled(lw, "layout-image-open-archive", class_archive);
 	layout_image_pop_menu_set_enabled(lw, "layout-image-copy", has_selection);
 	layout_image_pop_menu_set_enabled(lw, "layout-image-move", has_selection);
+	layout_image_pop_menu_set_enabled(lw, "layout-image-move-to", has_selection);
 	layout_image_pop_menu_set_enabled(lw, "layout-image-rename", has_selection);
 	layout_image_pop_menu_set_enabled(lw, "layout-image-copy-path", has_selection);
 	layout_image_pop_menu_set_enabled(lw, "layout-image-copy-path-unquoted", has_selection);

@@ -3,6 +3,54 @@
   <menu id="menu-view-file">
     <section id="marks-section" />
     <section>
+      <submenu id="move-to-submenu">
+        <attribute name="label" translatable="yes">Move to</attribute>
+        <section>
+          <item>
+            <attribute name="action">win.view-file-move</attribute>
+            <attribute name="label" translatable="yes">Choose folder…</attribute>
+          </item>
+        </section>
+      </submenu>
+      <item>
+        <attribute name="action">win.view-file-copy</attribute>
+        <attribute name="label" translatable="yes">Copy File To…</attribute>
+      </item>
+      <item>
+        <attribute name="action">win.view-file-rename</attribute>
+        <attribute name="label" translatable="yes">Rename…</attribute>
+      </item>
+      <submenu>
+        <attribute name="label" translatable="yes">Clipboard</attribute>
+        <item>
+          <attribute name="action">win.view-file-copy-image</attribute>
+          <attribute name="label" translatable="yes">Copy Image</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.view-file-copy-path</attribute>
+          <attribute name="label" translatable="yes">Copy path</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.view-file-copy-path-unquoted</attribute>
+          <attribute name="label" translatable="yes">Copy path unquoted</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.view-file-cut-path</attribute>
+          <attribute name="label" translatable="yes">Cut File to Clipboard</attribute>
+        </item>
+      </submenu>
+    </section>
+    <section id="delete-section">
+      <item>
+        <attribute name="action">win.view-file-delete</attribute>
+        <attribute name="label" translatable="yes">Move selection to trash</attribute>
+      </item>
+      <item>
+        <attribute name="action">win.view-file-delete-permanent</attribute>
+        <attribute name="label" translatable="yes">Permanently Delete</attribute>
+      </item>
+    </section>
+    <section>
       <submenu>
         <section id="plugins-submenu" />
         <attribute name="label" translatable="yes">Plugins</attribute>
@@ -19,56 +67,6 @@
       </item>
     </section>
     <section id="trash-restore-section" />
-    <section>
-      <item>
-        <attribute name="action">win.view-file-copy</attribute>
-        <attribute name="label" translatable="yes">Copy File To…</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.view-file-copy-path</attribute>
-        <attribute name="label" translatable="yes">Copy path</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.view-file-copy-path-unquoted</attribute>
-        <attribute name="label" translatable="yes">Copy path unquoted</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.view-file-cut-path</attribute>
-        <attribute name="label" translatable="yes">Cut File to Clipboard</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.view-file-copy-image</attribute>
-        <attribute name="label" translatable="yes">Copy Image</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.view-file-move</attribute>
-        <attribute name="label" translatable="yes">Move…</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.view-file-rename</attribute>
-        <attribute name="label" translatable="yes">Rename…</attribute>
-      </item>
-    </section>
-    <section id="delete-section">
-      <item>
-        <attribute name="action">win.view-file-delete</attribute>
-        <attribute name="label" translatable="yes">Move selection to trash</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.view-file-delete-permanent</attribute>
-        <attribute name="label" translatable="yes">Permanently Delete</attribute>
-      </item>
-    </section>
-    <section>
-      <item>
-        <attribute name="action">win.view-file-enable-grouping</attribute>
-        <attribute name="label" translatable="yes">Enable file grouping</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.view-file-disable-grouping</attribute>
-        <attribute name="label" translatable="yes">Disable file grouping</attribute>
-      </item>
-    </section>
     <section>
       <item>
         <attribute name="action">win.view-file-duplicates</attribute>
@@ -127,10 +125,23 @@
         <attribute name="action">win.view-file-refresh</attribute>
         <attribute name="label" translatable="yes">Refresh</attribute>
       </item>
-      <item>
-        <attribute name="action">win.view-file-rebuild-thumbnails</attribute>
-        <attribute name="label" translatable="yes">Rebuild selected thumbnails</attribute>
-      </item>
+    </section>
+    <section>
+      <submenu>
+        <attribute name="label" translatable="yes">More</attribute>
+        <item>
+          <attribute name="action">win.view-file-enable-grouping</attribute>
+          <attribute name="label" translatable="yes">Enable file grouping</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.view-file-disable-grouping</attribute>
+          <attribute name="label" translatable="yes">Disable file grouping</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.view-file-rebuild-thumbnails</attribute>
+          <attribute name="label" translatable="yes">Rebuild selected thumbnails</attribute>
+        </item>
+      </submenu>
     </section>
   </menu>
 </interface>

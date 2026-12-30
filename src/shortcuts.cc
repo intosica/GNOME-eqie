@@ -219,9 +219,10 @@ GtkWidget *shortcuts_new(LayoutWindow *lw)
 
 	GtkWidget *tbar = pref_toolbar_new(vbox);
 
-	pref_toolbar_button(tbar, GQ_ICON_ADD, _("Add"), FALSE,
-	                    _("Add Shortcut"),
-	                    G_CALLBACK(shortcuts_add_cb), bookmarks);
+	GtkWidget *add = pref_toolbar_button(tbar, GQ_ICON_ADD, _("Add"), FALSE,
+	                                     _("Add Shortcut"),
+	                                     G_CALLBACK(shortcuts_add_cb), bookmarks);
+	gtk_widget_add_css_class(add, "flat");
 
 	return vbox;
 }

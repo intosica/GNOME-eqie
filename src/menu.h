@@ -28,6 +28,8 @@
 
 void popup_menu_bar(GtkWidget *widget, bool display_height_option);
 void submenu_add_collections_new(GMenu *menu, const gchar *action_name);
+/** @brief Fill @a menu with recent move destinations; an empty target means "clear" */
+void submenu_add_move_history(GMenu *menu, const gchar *action_name);
 
 #endif
 /* vim: set shiftwidth=8 softtabstop=0 cindent cinoptions={1s: */

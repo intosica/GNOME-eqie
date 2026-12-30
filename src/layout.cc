@@ -1091,6 +1091,7 @@ void layout_status_update_progress(LayoutWindow *lw, gdouble val, const gchar *t
 	gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(lw->info_progress_bar), val);
 	gtk_progress_bar_set_text(GTK_PROGRESS_BAR(lw->info_progress_bar),
 									val ? ((text) ? text : " ") : " ");
+	gtk_widget_set_visible(lw->info_progress_bar, val != 0); /* only while busy */
 }
 
 void layout_toast(LayoutWindow *lw, const gchar *text)
@@ -1361,6 +1362,7 @@ static void layout_status_setup(LayoutWindow *lw, GtkWidget *box, gboolean small
 	gtk_progress_bar_set_text(GTK_PROGRESS_BAR(lw->info_progress_bar), "");
 	gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(lw->info_progress_bar), TRUE);
 
+	gtk_widget_set_visible(lw->info_progress_bar, FALSE);
 	gtk_box_append(GTK_BOX(hbox), lw->info_progress_bar);
 
 	lw->info_sort = layout_sort_button(lw, hbox);

@@ -1932,75 +1932,28 @@ void bookmark_setup_default()
 	bookmark_add_default(_("Collections"), get_collections_dir());
 }
 
-struct BookmarkAliasData
+static void bookmark_add_response_cb(GObject *source, GAsyncResult *result, gpointer data)
 {
-	GtkWidget *entry;
-	GtkWidget *list;
-	gchar *selected_dir;
-};
+	g_autoptr(GtkWidget) list = GTK_WIDGET(data);
+	g_autoptr(GFile) file = gtk_file_dialog_select_folder_finish(GTK_FILE_DIALOG(source), result, nullptr);
+	if (!file) return;
 
-static void bookmark_alias_data_free(gpointer data)
-{
-	auto *bad = static_cast<BookmarkAliasData *>(data);
-	g_free(bad->selected_dir);
-	g_free(bad);
-}
+	g_autofree gchar *path = g_file_get_path(file);
+	if (!path) return; /* not a local folder */
 
-static void bookmark_alias_ok_cb(GenericDialog *, gpointer data)
-{
-	auto *bad = static_cast<BookmarkAliasData *>(data);
-	const char *name = gtk_editable_get_text(GTK_EDITABLE(bad->entry));
-	gboolean empty_name = (g_strcmp0(name, "") == 0);
-
-	bookmark_list_add(bad->list, empty_name ? filename_from_path(bad->selected_dir) : name, bad->selected_dir);
-}
-
-static void bookmark_prompt_for_alias(GtkWidget *list, const gchar *selected_dir)
-{
-	auto *bad = g_new0(BookmarkAliasData, 1);
-	bad->list = list;
-	bad->selected_dir = g_strdup(selected_dir);
-
-	GenericDialog *gd = generic_dialog_new(_("Add Bookmark"), "bookmark_add_alias", widget_get_toplevel(list), TRUE, nullptr, bad);
-	g_object_set_data_full(G_OBJECT(gd->dialog), "bookmark_alias_data", bad, bookmark_alias_data_free);
-
-	generic_dialog_add_message(gd, nullptr, _("Optional name"), nullptr, FALSE);
-	generic_dialog_add_button(gd, GQ_ICON_OK, _("OK"), bookmark_alias_ok_cb, TRUE);
-
-	GtkWidget *entry = gtk_entry_new();
-	gtk_entry_set_placeholder_text(GTK_ENTRY(entry), _("Optional name…"));
-	gtk_widget_set_tooltip_text(entry, _("Optional alias name for the shortcut.\nThis may be amended or added from the Sort Manager pane.\nIf none given, the basename of the folder is used"));
-	gtk_box_append(GTK_BOX(gd->vbox), entry);
-	generic_dialog_attach_default(gd, entry);
-
-	bad->entry = entry;
-	gtk_window_present(GTK_WINDOW(gd->dialog));
-}
-
-static void bookmark_add_response_cb(GFile *file, gpointer data)
-{
-	if (!file)
-		{
-		return;
-		}
-
-	g_autofree gchar *selected_dir = g_file_get_path(file);
-	auto *list = static_cast<GtkWidget *>(data);
-	bookmark_prompt_for_alias(list, selected_dir);
+	bookmark_list_add(list, filename_from_path(path), path);
 }
 
 void bookmark_add_dialog(const gchar *title, GtkWidget *list)
 {
-	FileDialogData fdd{};
+	g_autoptr(GtkFileDialog) dialog = gtk_file_dialog_new();
+	gtk_file_dialog_set_title(dialog, title);
 
-	fdd.action = FileDialogAction::SELECT_FOLDER;
-	fdd.accept_text = _("Open");
-	fdd.callback = bookmark_add_response_cb;
-	fdd.data = list;
-	fdd.filename = layout_get_path(get_current_layout());
-	fdd.title = title;
+	g_autoptr(GFile) folder = g_file_new_for_path(layout_get_path(get_current_layout()));
+	gtk_file_dialog_set_initial_folder(dialog, folder);
 
-	file_dialog_show(fdd);
+	gtk_file_dialog_select_folder(dialog, GTK_WINDOW(gtk_widget_get_root(list)), nullptr,
+	                              bookmark_add_response_cb, g_object_ref(list));
 }
 
 /*

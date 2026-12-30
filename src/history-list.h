@@ -36,6 +36,9 @@ void recent_file_add(const gchar *path);
 
 void history_list_free_key(const gchar *key);
 
+/** @brief Entries for @a key, newest first, or nullptr if there are none */
+const std::list<std::string> *history_list_peek(const gchar *key);
+
 void history_list_add_to_key(const gchar *key, const gchar *path, gint max);
 
 void history_list_item_change(const gchar *key, const gchar *oldpath, const gchar *newpath);

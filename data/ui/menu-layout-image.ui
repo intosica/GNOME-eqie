@@ -2,6 +2,54 @@
 <interface>
   <menu id="menu-layout-image">
     <section>
+      <submenu id="move-to-submenu">
+        <attribute name="label" translatable="yes">Move to</attribute>
+        <section>
+          <item>
+            <attribute name="action">win.layout-image-move</attribute>
+            <attribute name="label" translatable="yes">Choose folder…</attribute>
+          </item>
+        </section>
+      </submenu>
+      <item>
+        <attribute name="action">win.layout-image-copy</attribute>
+        <attribute name="label" translatable="yes">Copy File To…</attribute>
+      </item>
+      <item>
+        <attribute name="action">win.layout-image-rename</attribute>
+        <attribute name="label" translatable="yes">Rename…</attribute>
+      </item>
+      <submenu>
+        <attribute name="label" translatable="yes">Clipboard</attribute>
+        <item>
+          <attribute name="action">win.layout-image-copy-image</attribute>
+          <attribute name="label" translatable="yes">Copy Image</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.layout-image-copy-path</attribute>
+          <attribute name="label" translatable="yes">Copy to clipboard</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.layout-image-copy-path-unquoted</attribute>
+          <attribute name="label" translatable="yes">Copy to clipboard (unquoted)</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.layout-image-cut-path</attribute>
+          <attribute name="label" translatable="yes">Cut File to Clipboard</attribute>
+        </item>
+      </submenu>
+    </section>
+    <section>
+      <item>
+        <attribute name="action">win.layout-image-delete</attribute>
+        <attribute name="label" translatable="yes">Move to Trash</attribute>
+      </item>
+      <item>
+        <attribute name="action">win.layout-image-delete-permanent</attribute>
+        <attribute name="label" translatable="yes">Permanently Delete</attribute>
+      </item>
+    </section>
+    <section>
       <item>
         <attribute name="action">win.main-win-loupe</attribute>
         <attribute name="label" translatable="yes">Toggle loupe</attribute>
@@ -53,46 +101,8 @@
     </section>
     <section>
       <item>
-        <attribute name="action">win.layout-image-copy</attribute>
-        <attribute name="label" translatable="yes">Copy File To…</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.layout-image-copy-path</attribute>
-        <attribute name="label" translatable="yes">Copy to clipboard</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.layout-image-copy-path-unquoted</attribute>
-        <attribute name="label" translatable="yes">Copy to clipboard (unquoted)</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.layout-image-cut-path</attribute>
-        <attribute name="label" translatable="yes">Cut File to Clipboard</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.layout-image-copy-image</attribute>
-        <attribute name="label" translatable="yes">Copy Image</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.layout-image-move</attribute>
-        <attribute name="label" translatable="yes">Move…</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.layout-image-rename</attribute>
-        <attribute name="label" translatable="yes">Rename…</attribute>
-      </item>
-      <item>
         <attribute name="action">win.layout-image-print</attribute>
         <attribute name="label" translatable="yes">Print image…</attribute>
-      </item>
-    </section>
-    <section>
-      <item>
-        <attribute name="action">win.layout-image-delete</attribute>
-        <attribute name="label" translatable="yes">Move to Trash</attribute>
-      </item>
-      <item>
-        <attribute name="action">win.layout-image-delete-permanent</attribute>
-        <attribute name="label" translatable="yes">Permanently Delete</attribute>
       </item>
     </section>
     <section>

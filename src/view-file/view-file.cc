@@ -1637,6 +1637,21 @@ static void vf_pop_menu_collections_action_cb(GSimpleAction *, GVariant *paramet
 	collection_by_path_add_filelist(g_variant_get_string(parameter, nullptr), selection_list);
 }
 
+static void vf_pop_menu_move_to_cb(GSimpleAction *, GVariant *parameter, gpointer data)
+{
+	auto *vf = vf_from_action_data(data);
+	if (!vf || !parameter) return;
+
+	const gchar *path = g_variant_get_string(parameter, nullptr);
+	if (!*path)
+		{
+		history_list_free_key("move_copy");
+		return;
+		}
+
+	file_util_move_simple(vf_pop_menu_file_list(vf), path, vf->listview);
+}
+
 static void vf_pop_menu_show_star_rating_action_cb(GSimpleAction *action, GVariant *state, gpointer data)
 {
 	auto *vf = vf_from_action_data(data);
@@ -1800,6 +1815,7 @@ GtkWidget *vf_pop_menu(ViewFile *vf, GtkWidget *parent, gdouble x, gdouble y)
 
 	GMenu *collections_menu = G_MENU(gtk_builder_get_object(builder, "collections-submenu"));
 	submenu_add_collections_new(collections_menu, "win.view-file-collections");
+	submenu_add_move_history(G_MENU(gtk_builder_get_object(builder, "move-to-submenu")), "win.view-file-move-to");
 
 	g_autoptr(GMenu) label_menu = g_menu_new();
 	gmenu_append_int32_action_item(label_menu, _("Clear color label"), "win.view-file-color-label", 0);
@@ -1871,6 +1887,7 @@ GtkWidget *vf_pop_menu(ViewFile *vf, GtkWidget *parent, gdouble x, gdouble y)
 	vf_pop_menu_set_action_enabled(vf, "view-file-copy", active);
 	vf_pop_menu_set_action_enabled(vf, "view-file-copy-image", pane_selection ? !pane_selection->next : vf->click_fd != nullptr);
 	vf_pop_menu_set_action_enabled(vf, "view-file-move", active);
+	vf_pop_menu_set_action_enabled(vf, "view-file-move-to", active);
 	vf_pop_menu_set_action_enabled(vf, "view-file-rename", active);
 	vf_pop_menu_set_action_enabled(vf, "view-file-copy-path", active);
 	vf_pop_menu_set_action_enabled(vf, "view-file-copy-path-unquoted", active);

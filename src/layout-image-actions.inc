@@ -42,6 +42,19 @@ static const ActionDef layout_image_actions[] =
 		},
 
 		{
+		"win.layout-image-move-to",
+		nullptr,
+		N_("Move to Recent Folder"),
+		layout_image_pop_menu_move_to_cb,
+		G_VARIANT_TYPE_STRING,
+		ActionStateType::NONE,
+		FALSE,
+		nullptr,
+		0,
+		nullptr,
+		},
+
+		{
 		"win.layout-image-collections",
 		nullptr,
 		N_("Add to Collection"),

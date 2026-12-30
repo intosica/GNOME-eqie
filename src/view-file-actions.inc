@@ -67,6 +67,19 @@ static const ActionDef view_file_actions[] =
 		},
 
 		{
+		"win.view-file-move-to",
+		nullptr,
+		N_("Move to Recent Folder"),
+		vf_pop_menu_move_to_cb,
+		G_VARIANT_TYPE_STRING,
+		ActionStateType::NONE,
+		FALSE,
+		nullptr,
+		0,
+		nullptr,
+		},
+
+		{
 		"win.view-file-collections",
 		nullptr,
 		N_("Collection"),
