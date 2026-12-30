@@ -87,6 +87,7 @@
 #include "thumb.h"
 #include "ui-bookmark.h"
 #include "ui-fileops.h"
+#include "ui-menu.h"
 #include "ui-utildlg.h"
 
 #if ENABLE_UNIT_TESTS
@@ -818,6 +819,7 @@ void activate_cb(GtkApplication *app, gpointer)
 void startup_cb(GtkApplication *app, gpointer)
 {
 	startup_common(app, nullptr);
+	popover_close_on_outside_scroll_init();
 
 	/* This must run before the layout is loaded. The layout may contain
 	 * app level actions.

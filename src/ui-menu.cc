@@ -365,7 +365,9 @@ void popover_set_parent(GtkWidget *popover, GtkWidget *parent)
 		}
 #endif
 
-	gtk_widget_set_parent(popover, parent);
+	/* First child: GtkTreeView header buttons have their own CSS parent,
+	 * so appending after them triggers a gtk_css_node_insert_after() critical. */
+	gtk_widget_insert_after(popover, parent, nullptr);
 	g_signal_connect_object(parent, "destroy", G_CALLBACK(popover_parent_destroy_cb), popover, G_CONNECT_DEFAULT);
 }
 
@@ -417,6 +419,38 @@ void popover_setup_nonmodal(GtkWidget *popover, GtkWidget *root)
 		gtk_popover_popdown(GTK_POPOVER(popover));
 		if (gtk_widget_get_parent(popover)) gtk_widget_unparent(popover);
 		}), popover, G_CONNECT_DEFAULT);
+}
+
+/** Scrolling outside an open menu closes it, so the wheel reaches the view below again. */
+static gboolean popover_scroll_cb(GtkEventControllerScroll *controller, gdouble, gdouble, gpointer)
+{
+	auto *popover = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller));
+	auto *event = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(controller));
+	if (!event || gdk_event_get_surface(event) == gtk_native_get_surface(GTK_NATIVE(popover))) return FALSE;
+
+	/* close submenus and the menus they belong to */
+	for (auto *widget = popover; widget; widget = gtk_widget_get_parent(widget))
+		if (GTK_IS_POPOVER(widget)) gtk_popover_popdown(GTK_POPOVER(widget));
+	return TRUE;
+}
+
+static gboolean popover_map_hook(GSignalInvocationHint *, guint, const GValue *values, gpointer)
+{
+	auto *widget = static_cast<GtkWidget *>(g_value_get_object(&values[0]));
+	if (!GTK_IS_POPOVER(widget) || g_object_get_data(G_OBJECT(widget), "outside-scroll-closes")) return TRUE;
+
+	auto *scroll = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
+	gtk_event_controller_set_propagation_phase(scroll, GTK_PHASE_CAPTURE);
+	g_signal_connect(scroll, "scroll", G_CALLBACK(popover_scroll_cb), nullptr);
+	gtk_widget_add_controller(widget, scroll);
+	g_object_set_data(G_OBJECT(widget), "outside-scroll-closes", scroll);
+	return TRUE;
+}
+
+void popover_close_on_outside_scroll_init()
+{
+	g_type_class_ref(GTK_TYPE_POPOVER); /* signals exist once the class does; kept for the app's lifetime */
+	g_signal_add_emission_hook(g_signal_lookup("map", GTK_TYPE_WIDGET), 0, popover_map_hook, nullptr, nullptr);
 }
 
 void popover_popup(GtkWidget *popover)

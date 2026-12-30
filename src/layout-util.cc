@@ -1224,7 +1224,7 @@ static void layout_menu_open_file_cb(GSimpleAction *, GVariant *, gpointer)
 	fdd.filter_description = _("Image files");
 	fdd.history_key = "open_file";
 	fdd.suggested_name = _("Untitled.gqv");
-	fdd.title = _("Geeqie - Open File");
+	fdd.title = _("Open File - GNOME-eqie");
 
 	file_dialog_show(fdd);
 }
