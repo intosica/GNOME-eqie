@@ -4318,28 +4318,42 @@ void show_config_window(LayoutWindow *lw)
 
 void show_about_window(LayoutWindow *lw)
 {
-	GDataInputStream *data_stream;
-	GInputStream *in_stream_authors;
-	GInputStream *in_stream_translators;
-	ZoneDetect *cd;
-	gchar *author_line;
-	gchar *authors[1000];
-	gint i_authors = 0;
-	gint n = 0;
-	gsize bytes_read;
-	gsize length;
-	gsize size;
-	guint32 flags;
+	g_autoptr(GBytes) authors_bytes = g_resources_lookup_data(GQ_RESOURCE_PATH_CREDITS "/authors", G_RESOURCE_LOOKUP_FLAGS_NONE, nullptr);
+	g_autoptr(GBytes) translators_bytes = g_resources_lookup_data(GQ_RESOURCE_PATH_CREDITS "/translators", G_RESOURCE_LOOKUP_FLAGS_NONE, nullptr);
 
-	g_autoptr(GString) copyright = g_string_new(_("This program comes with absolutely no warranty.\nGNU General Public License, version 2 or later.\nSee https://www.gnu.org/licenses/old-licenses/gpl-2.0.html\n\n"));
+	/* GResource data is always nul-terminated */
+	g_auto(GStrv) authors = g_strsplit(static_cast<const gchar *>(g_bytes_get_data(authors_bytes, nullptr)), "\n", -1);
+	const auto *translators = static_cast<const gchar *>(g_bytes_get_data(translators_bytes, nullptr));
+
+	g_autofree gchar *comments = g_strconcat(_("Project created by John Ellis\nGQview 1998\nGeeqie 2007\n\n\nDevelopment and bug reports:\n"),
+	                                         GQ_EMAIL_ADDRESS, _("\nhttps://github.com/BestImageViewer/geeqie/issues"), NULL);
+
+	const gchar *artists[2] = {
+	    "Néstor Díaz Valencia <nestor@estudionexos.com>",
+	    nullptr,
+	};
+
+	AdwDialog *dialog = adw_about_dialog_new();
+	AdwAboutDialog *about = ADW_ABOUT_DIALOG(dialog);
+
+	adw_about_dialog_set_application_name(about, GQ_APPNAME);
+	adw_about_dialog_set_application_icon(about, PIXBUF_INLINE_ICON);
+	adw_about_dialog_set_version(about, VERSION);
+	adw_about_dialog_set_website(about, GQ_WEBSITE);
+	adw_about_dialog_set_comments(about, comments);
+	adw_about_dialog_set_developers(about, const_cast<const gchar **>(authors));
+	adw_about_dialog_set_artists(about, artists);
+	adw_about_dialog_set_translator_credits(about, translators);
+	adw_about_dialog_set_license_type(about, GTK_LICENSE_GPL_2_0);
 
 	g_autofree gchar *timezone_path = g_build_filename(get_rc_dir(), TIMEZONE_DATABASE_FILE, NULL);
 	if (g_file_test(timezone_path, G_FILE_TEST_EXISTS))
 		{
-		cd = ZDOpenDatabase(timezone_path);
+		ZoneDetect *cd = ZDOpenDatabase(timezone_path);
 		if (cd)
 			{
-			copyright = g_string_append(copyright, ZDGetNotice(cd));
+			g_autofree gchar *notice = g_markup_escape_text(ZDGetNotice(cd), -1);
+			adw_about_dialog_add_legal_section(about, _("Timezone database"), nullptr, GTK_LICENSE_CUSTOM, notice);
 			}
 		else
 			{
@@ -4348,66 +4362,12 @@ void show_about_window(LayoutWindow *lw)
 		ZDCloseDatabase(cd);
 		}
 
-	copyright = g_string_append(copyright, _("\n\nMap Data Open Database License OpenStreetMap Contributors Map Imagery CC-BY-SA 2.0"));
-	copyright = g_string_append(copyright, _("\n\nSome icons by https://www.flaticon.com"));
+	adw_about_dialog_add_legal_section(about, _("Map data"), nullptr, GTK_LICENSE_CUSTOM,
+	                                   _("Map Data Open Database License OpenStreetMap Contributors Map Imagery CC-BY-SA 2.0"));
+	adw_about_dialog_add_legal_section(about, _("Icons"), nullptr, GTK_LICENSE_CUSTOM,
+	                                   _("Some icons by https://www.flaticon.com"));
 
-	in_stream_authors = g_resources_open_stream(GQ_RESOURCE_PATH_CREDITS "/authors", G_RESOURCE_LOOKUP_FLAGS_NONE, nullptr);
-
-	data_stream = g_data_input_stream_new(in_stream_authors);
-
-	authors[0] = nullptr;
-	while ((author_line = g_data_input_stream_read_line(G_DATA_INPUT_STREAM(data_stream), &length, nullptr, nullptr)))
-		{
-		authors[i_authors] = author_line;
-		i_authors++;
-		}
-	authors[i_authors] = nullptr;
-
-	g_input_stream_close(in_stream_authors, nullptr, nullptr);
-
-	constexpr auto translators_path = GQ_RESOURCE_PATH_CREDITS "/translators";
-
-	g_resources_get_info(translators_path, G_RESOURCE_LOOKUP_FLAGS_NONE, &size, &flags, nullptr);
-
-	in_stream_translators = g_resources_open_stream(translators_path, G_RESOURCE_LOOKUP_FLAGS_NONE, nullptr);
-	g_autofree auto *translators = static_cast<gchar *>(g_malloc0(size));
-	g_input_stream_read_all(in_stream_translators, translators, size, &bytes_read, nullptr, nullptr);
-	g_input_stream_close(in_stream_translators, nullptr, nullptr);
-
-	g_autofree gchar *comment = g_strconcat(_("Project created by John Ellis\nGQview 1998\nGeeqie 2007\n\n\nDevelopment and bug reports:\n"),
-	                                        GQ_EMAIL_ADDRESS, _("\nhttps://github.com/BestImageViewer/geeqie/issues"), NULL);
-
-	const gchar *artists[2] = {
-	    "Néstor Díaz Valencia <nestor@estudionexos.com>",
-	    nullptr,
-	};
-
-	gtk_show_about_dialog(GTK_WINDOW(lw->window),
-	                      "title", _("About Geeqie"),
-	                      "resizable", TRUE,
-	                      "program-name", GQ_APPNAME,
-	                      "version", VERSION,
-	                      "logo-icon-name", PIXBUF_INLINE_LOGO,
-	                      "icon-name", PIXBUF_INLINE_ICON,
-	                      "website", GQ_WEBSITE,
-	                      "website-label", _("Website"),
-	                      "comments", comment,
-	                      "artists", artists,
-	                      "authors", authors,
-	                      "translator-credits", translators,
-	                      "wrap-license", TRUE,
-	                      "license", copyright->str,
-	                      NULL);
-
-	while(n < i_authors)
-		{
-		g_free(authors[n]);
-		n++;
-		}
-
-	g_object_unref(data_stream);
-	g_object_unref(in_stream_authors);
-	g_object_unref(in_stream_translators);
+	adw_dialog_present(dialog, lw->window);
 }
 
 /*
