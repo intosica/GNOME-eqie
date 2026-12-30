@@ -83,7 +83,7 @@ TEST_F(IconFallback, BundledIconsResolveAndDecodeWithoutSystemThemes)
 		const gboolean symbolic = g_str_has_suffix(name, "-symbolic");
 		if (symbolic) name[strlen(name) - strlen("-symbolic")] = '\0';
 		g_autoptr(GIcon) icon = ui_icon_new(name);
-		g_autoptr(GtkIconPaintable) paintable = gtk_icon_theme_lookup_by_gicon(theme, icon, 16, 1, GTK_TEXT_DIR_NONE, GTK_ICON_LOOKUP_NONE);
+		g_autoptr(GtkIconPaintable) paintable = gtk_icon_theme_lookup_by_gicon(theme, icon, 16, 1, GTK_TEXT_DIR_NONE, static_cast<GtkIconLookupFlags>(0));
 		ASSERT_NE(paintable, nullptr);
 		g_autoptr(GFile) file = gtk_icon_paintable_get_file(paintable);
 		ASSERT_NE(file, nullptr);
@@ -91,7 +91,7 @@ TEST_F(IconFallback, BundledIconsResolveAndDecodeWithoutSystemThemes)
 		g_autofree gchar *expected = g_strconcat("resource://" GQ_RESOURCE_PATH_ICONS "/scalable/actions/", files[i], nullptr);
 		EXPECT_STREQ(uri, expected);
 		EXPECT_EQ(gtk_icon_paintable_is_symbolic(paintable), symbolic);
-		g_autoptr(GdkPixbuf) pixbuf = icon_theme_load_pixbuf_copy(theme, name, 32, GTK_ICON_LOOKUP_NONE);
+		g_autoptr(GdkPixbuf) pixbuf = icon_theme_load_pixbuf_copy(theme, name, 32, static_cast<GtkIconLookupFlags>(0));
 		ASSERT_NE(pixbuf, nullptr);
 		EXPECT_GT(gdk_pixbuf_get_width(pixbuf), 0);
 		}
@@ -105,14 +105,14 @@ TEST_F(IconFallback, SelectedThemeWinsAndThemeChangesKeepFallback)
 		-1, nullptr));
 	g_autoptr(GIcon) icon = ui_icon_new(GQ_ICON_ROTATE_LEFT);
 	gtk_icon_theme_set_theme_name(theme, "Selected");
-	g_autoptr(GtkIconPaintable) selected = gtk_icon_theme_lookup_by_gicon(theme, icon, 16, 1, GTK_TEXT_DIR_NONE, GTK_ICON_LOOKUP_NONE);
+	g_autoptr(GtkIconPaintable) selected = gtk_icon_theme_lookup_by_gicon(theme, icon, 16, 1, GTK_TEXT_DIR_NONE, static_cast<GtkIconLookupFlags>(0));
 	g_autoptr(GFile) file = gtk_icon_paintable_get_file(selected);
 	ASSERT_NE(file, nullptr);
 	g_autofree gchar *selected_path = g_file_get_path(file);
 	EXPECT_STREQ(selected_path, path);
 
 	gtk_icon_theme_set_theme_name(theme, "hicolor");
-	g_autoptr(GtkIconPaintable) fallback = gtk_icon_theme_lookup_by_gicon(theme, icon, 16, 2, GTK_TEXT_DIR_NONE, GTK_ICON_LOOKUP_NONE);
+	g_autoptr(GtkIconPaintable) fallback = gtk_icon_theme_lookup_by_gicon(theme, icon, 16, 2, GTK_TEXT_DIR_NONE, static_cast<GtkIconLookupFlags>(0));
 	g_autoptr(GFile) fallback_file = gtk_icon_paintable_get_file(fallback);
 	ASSERT_NE(fallback_file, nullptr);
 	EXPECT_TRUE(g_file_has_uri_scheme(fallback_file, "resource"));
@@ -122,7 +122,7 @@ TEST_F(IconFallback, SelectedThemeWinsAndThemeChangesKeepFallback)
 TEST_F(IconFallback, UnknownPluginUsesRunIcon)
 {
 	g_autoptr(GIcon) icon = ui_icon_new("geeqie-test-nonexistent-plugin");
-	g_autoptr(GtkIconPaintable) paintable = gtk_icon_theme_lookup_by_gicon(theme, icon, 16, 1, GTK_TEXT_DIR_NONE, GTK_ICON_LOOKUP_NONE);
+	g_autoptr(GtkIconPaintable) paintable = gtk_icon_theme_lookup_by_gicon(theme, icon, 16, 1, GTK_TEXT_DIR_NONE, static_cast<GtkIconLookupFlags>(0));
 	g_autoptr(GFile) file = gtk_icon_paintable_get_file(paintable);
 	ASSERT_NE(file, nullptr);
 	g_autofree gchar *uri = g_file_get_uri(file);
@@ -140,7 +140,7 @@ TEST_F(IconFallback, FloatAndThumbnailsUseDistinctBundledArtwork)
 		g_autofree gchar *light = g_strconcat(name, ".svg", nullptr);
 		g_autofree gchar *dark = g_strconcat(name, "-dark.svg", nullptr);
 		EXPECT_TRUE(g_str_equal(basename, light) || g_str_equal(basename, dark));
-		g_autoptr(GdkPixbuf) pixbuf = icon_theme_load_pixbuf_copy(theme, name, 32, GTK_ICON_LOOKUP_NONE);
+		g_autoptr(GdkPixbuf) pixbuf = icon_theme_load_pixbuf_copy(theme, name, 32, static_cast<GtkIconLookupFlags>(0));
 		ASSERT_NE(pixbuf, nullptr);
 		}
 }

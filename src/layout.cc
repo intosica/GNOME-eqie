@@ -566,15 +566,14 @@ static void layout_path_entry_tab_append_cb(LayoutWindow *lw, gint n)
 	gtk_widget_set_sensitive(lw->back_button, (n > 1));
 }
 
-static gboolean path_entry_tooltip_cb(GtkWidget *widget, gpointer)
+static gboolean path_entry_tooltip_cb(GtkWidget *widget, gint, gint, gboolean, GtkTooltip *tooltip, gpointer)
 {
 	GtkWidget *entry = gtk_widget_get_first_child(widget);
-	if (GTK_IS_ENTRY(entry))
-		{
-		gtk_widget_set_tooltip_text(widget, gtk_editable_get_text(GTK_EDITABLE(entry)));
-		}
+	if (!GTK_IS_ENTRY(entry)) return FALSE;
 
-	return FALSE;
+	/* gtk_widget_set_tooltip_text() here would re-run this query until the stack overflows */
+	gtk_tooltip_set_text(tooltip, gtk_editable_get_text(GTK_EDITABLE(entry)));
+	return TRUE;
 }
 
 static gboolean layout_hamburger_menu_restore_focus_cb(gpointer data)
@@ -809,6 +808,7 @@ static GtkWidget *layout_tool_setup(LayoutWindow *lw)
 
 	gtk_box_append(GTK_BOX(box), layout_controls_scrolled_new(tabcomp));
 
+	gtk_widget_set_has_tooltip(tabcomp, TRUE);
 	gtk_widget_set_has_tooltip(tabcomp, TRUE);
 	g_signal_connect(G_OBJECT(tabcomp), "query_tooltip", G_CALLBACK(path_entry_tooltip_cb), lw);
 

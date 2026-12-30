@@ -40,6 +40,7 @@ struct ActionDef
 
 const gchar *get_description_for_action_name(const gchar *action_name);
 gchar *action_accelerator_label(const gchar *action_name);
+bool accel_is_text_editing_key(guint key, GdkModifierType mods);
 
 const ActionDef *get_advanced_exif_actions();
 const ActionDef *get_dupe_main_actions();

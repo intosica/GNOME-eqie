@@ -94,6 +94,40 @@ gchar *accelerator_label_from_list(GStrv accels)
 
 } // namespace
 
+/* Keys a focused text widget needs for itself. Everything else stays a shortcut. */
+bool accel_is_text_editing_key(guint key, GdkModifierType mods)
+{
+	if (key >= GDK_KEY_F1 && key <= GDK_KEY_F35) return false;
+	if (!(mods & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK))) return true;
+	if (!(mods & GDK_CONTROL_MASK)) return false;
+
+	switch (gdk_keyval_to_lower(key))
+		{
+		case GDK_KEY_a:
+		case GDK_KEY_c:
+		case GDK_KEY_v:
+		case GDK_KEY_x:
+		case GDK_KEY_y:
+		case GDK_KEY_z:
+		case GDK_KEY_slash:
+		case GDK_KEY_backslash:
+		case GDK_KEY_period:
+		case GDK_KEY_semicolon:
+		case GDK_KEY_Left:
+		case GDK_KEY_Right:
+		case GDK_KEY_Up:
+		case GDK_KEY_Down:
+		case GDK_KEY_Home:
+		case GDK_KEY_End:
+		case GDK_KEY_Insert:
+		case GDK_KEY_Delete:
+		case GDK_KEY_BackSpace:
+			return true;
+		default:
+			return false;
+		}
+}
+
 gchar *action_accelerator_label(const gchar *action_name)
 {
 	auto *app = GTK_APPLICATION(g_application_get_default());
@@ -164,9 +198,17 @@ void registered_accels_set(GtkApplication *app, const char *detailed_action, GSt
 	g_hash_table_replace(registered_accels, g_strdup(detailed_action), g_strdupv(accels));
 	++accels_generation;
 
-	const char *empty_accels[] = {nullptr};
-	gtk_application_set_accels_for_action(app, detailed_action,
-	                                      registered_accels_suppressed ? empty_accels : const_cast<const char * const *>(accels));
+	g_autoptr(GPtrArray) active = g_ptr_array_new();
+	for (gchar **accel = accels; *accel; ++accel)
+		{
+		guint key;
+		GdkModifierType mods;
+		if (!gtk_accelerator_parse(*accel, &key, &mods)) continue;
+		if (registered_accels_suppressed && accel_is_text_editing_key(key, mods)) continue;
+		g_ptr_array_add(active, *accel);
+		}
+	g_ptr_array_add(active, nullptr);
+	gtk_application_set_accels_for_action(app, detailed_action, reinterpret_cast<const char * const *>(active->pdata));
 }
 
 const ActionDef *focused_context_actions(GtkWindow *window)
@@ -225,11 +267,12 @@ void registered_accels_apply(GtkApplication *app, GtkWindow *window)
 		auto accels = static_cast<GStrv>(value);
 
 		g_autoptr(GPtrArray) active = g_ptr_array_new();
-		for (gchar **accel = accels; !suppress && accel && *accel; ++accel)
+		for (gchar **accel = accels; accel && *accel; ++accel)
 			{
 			guint key;
 			GdkModifierType mods;
 			if (!gtk_accelerator_parse(*accel, &key, &mods)) continue;
+			if (suppress && accel_is_text_editing_key(key, mods)) continue;
 			g_autofree gchar *normalized = gtk_accelerator_name(key, mods);
 			if (!g_hash_table_contains(reserved, normalized)) g_ptr_array_add(active, *accel);
 			}

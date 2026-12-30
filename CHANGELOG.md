@@ -22,3 +22,5 @@ First GNOME-eqie changes, on top of Geeqie 3.6.
 
 ### Fixed
 - Pane separators no longer cover folder icons.
+- Crash when the pointer rested on the folder path box (inherited from Geeqie).
+- Shortcuts such as Ctrl+Q and Ctrl+F work while a text box has focus.
