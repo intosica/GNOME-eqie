@@ -110,6 +110,7 @@ enum {
 static gboolean vflist_row_rename_cb(TreeEditData *td, const gchar *old_name, const gchar *new_name, gpointer data);
 static void vflist_populate_view(ViewFile *vf, gboolean force);
 static gboolean vflist_is_multiline(ViewFile *vf);
+static void vflist_text_widths_apply(ViewFile *vf);
 static void vflist_selection_sync_cb(GtkTreeSelection *source, gpointer data);
 
 static void vflist_select_set(ViewFile *vf, FileData *fd)
@@ -967,6 +968,68 @@ static time_t vflist_display_date(const ViewFile *vf, const FileData *fd)
 		}
 }
 
+/** Text columns with a tracked width, in the order of ViewFileInfoList::text_widths. */
+constexpr gint text_width_columns[VFLIST_TEXT_COLUMNS] = {
+	FILE_COLUMN_FORMATTED, FILE_COLUMN_FORMATTED_WITH_STARS, FILE_COLUMN_STAR_RATING, FILE_COLUMN_SIZE, FILE_COLUMN_DATE
+};
+
+/**
+ * @brief Measure the characters of the current font
+ * @return TRUE if the font changed
+ *
+ * Measuring every row with Pango is far too slow in large folders. Summing up
+ * character widths gives nearly the same result.
+ */
+static gboolean vflist_char_widths_update(ViewFile *vf)
+{
+	auto *info = VFLIST(vf);
+	g_autoptr(PangoLayout) layout = gtk_widget_create_pango_layout(vf->listview, nullptr);
+	gboolean changed = FALSE;
+
+	for (gint i = ' '; i < VFLIST_CHAR_WIDTHS; i++)
+		{
+		const gchar ascii = static_cast<gchar>(i);
+		gint width;
+		/* U+4E00 stands in for everything else, as ideographs are the widest common characters */
+		if (i < 0x7f)
+			pango_layout_set_text(layout, &ascii, 1);
+		else
+			pango_layout_set_text(layout, "\u4e00", -1);
+		pango_layout_get_size(layout, &width, nullptr);
+		changed |= info->char_widths[i] != width;
+		info->char_widths[i] = width;
+		}
+
+	if (changed) std::fill(std::begin(info->text_widths), std::end(info->text_widths), 0);
+	return changed;
+}
+
+/** @brief Grow the width of a text column to fit a new text, see vflist_text_widths_apply() */
+static void vflist_text_width_add(ViewFile *vf, gint column, const gchar *text)
+{
+	if (!text) return;
+
+	auto *info = VFLIST(vf);
+	gint width = 0;
+	gint widest = 0;
+	for (const gchar *p = text; *p; p = g_utf8_next_char(p))
+		{
+		if (*p == '\n')
+			{
+			widest = std::max(widest, width);
+			width = 0;
+			continue;
+			}
+		const auto c = static_cast<guchar>(*p);
+		width += info->char_widths[c < 0x7f ? c : VFLIST_CHAR_WIDTHS - 1];
+		}
+	widest = PANGO_PIXELS_CEIL(std::max(widest, width));
+
+	const auto *it = std::find(std::cbegin(text_width_columns), std::cend(text_width_columns), column);
+	gint &text_width = info->text_widths[it - std::cbegin(text_width_columns)];
+	text_width = std::max(text_width, widest);
+}
+
 // Retained GtkTreeView APIs pending migration to GTK list models.
 #ifndef SHOW_ALL_DEPRECATED_WARNINGS
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS
@@ -1000,6 +1063,12 @@ static void vflist_setup_iter(ViewFile *vf, GtkTreeStore *store, GtkTreeIter *it
 	g_autofree gchar *formatted = vflist_get_formatted(vf, name, sidecars, size, time, expanded, nullptr, infotext);
 	g_autofree gchar *formatted_with_stars = vflist_get_formatted(vf, name, sidecars, size, time, expanded, star_rating, infotext);
 	g_autoptr(GdkPixbuf) thumb = VFLIST(vf)->thumbs_enabled ? vflist_scale_thumb(fd->thumb_pixbuf) : nullptr;
+
+	vflist_text_width_add(vf, FILE_COLUMN_FORMATTED, formatted);
+	vflist_text_width_add(vf, FILE_COLUMN_FORMATTED_WITH_STARS, formatted_with_stars);
+	vflist_text_width_add(vf, FILE_COLUMN_STAR_RATING, star_rating);
+	vflist_text_width_add(vf, FILE_COLUMN_SIZE, size);
+	vflist_text_width_add(vf, FILE_COLUMN_DATE, time);
 
 	gtk_tree_store_set(store, iter, FILE_COLUMN_POINTER, fd,
 					FILE_COLUMN_VERSION, fd->version,
@@ -1395,6 +1464,10 @@ void vflist_set_star_fd(ViewFile *vf, FileData *fd)
 	gtk_tree_store_set(store, &iter, FILE_COLUMN_FORMATTED_WITH_STARS, formatted_with_stars,
 					FILE_COLUMN_EXPANDED, expanded,
 					-1);
+
+	vflist_text_width_add(vf, FILE_COLUMN_STAR_RATING, star_rating);
+	vflist_text_width_add(vf, FILE_COLUMN_FORMATTED_WITH_STARS, formatted_with_stars);
+	vflist_text_widths_apply(vf);
 }
 
 FileData *vflist_star_next_fd(ViewFile *vf)
@@ -1887,7 +1960,103 @@ G_GNUC_END_IGNORE_DEPRECATIONS
 #ifndef SHOW_ALL_DEPRECATED_WARNINGS
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 #endif
-static void vflist_listview_set_columns(ViewFile *vf)
+/** @brief Set the widths collected by vflist_text_width_add(), as fixed-height rows do not size their columns */
+static void vflist_text_widths_apply(ViewFile *vf)
+{
+	auto *info = VFLIST(vf);
+	if (!info->row_lines) return;
+
+	constexpr gint PADDING = 10; /* cell padding and column spacing */
+	for (auto *tree : {vf->listview, info->details_view})
+		{
+		g_autoptr(GList) columns = gtk_tree_view_get_columns(GTK_TREE_VIEW(tree));
+		for (GList *work = columns; work; work = work->next)
+			{
+			auto *column = static_cast<GtkTreeViewColumn *>(work->data);
+			const gint store_idx = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(column), "column_store_idx"));
+			const auto *it = std::find(std::cbegin(text_width_columns), std::cend(text_width_columns), store_idx);
+			if (it == std::cend(text_width_columns)) continue;
+			const gint width = info->text_widths[it - std::cbegin(text_width_columns)] + PADDING;
+			if (gtk_tree_view_column_get_fixed_width(column) != width) gtk_tree_view_column_set_fixed_width(column, width);
+			}
+		}
+}
+
+/**
+ * @brief Give all rows the same height where possible
+ *
+ * GtkTreeView otherwise measures every row in an idle handler that has priority
+ * over image loading. In a folder with many files that blocks the display for
+ * a long time.
+ *
+ * @return TRUE if the height changed. All rows must be set again then, as GTK
+ * keeps the height of rows that it considers up to date.
+ */
+static gboolean vflist_set_row_height(ViewFile *vf)
+{
+	auto *info = VFLIST(vf);
+	const gboolean multiline = vflist_is_multiline(vf);
+	/* info text can have any number of lines */
+	const gboolean uniform = !(vf->collection && options->show_collection_infotext);
+	const gint lines = !uniform ? 0 : !multiline ? 1 : options->show_star_rating ? 4 : 3;
+	constexpr gint EXPANDER_SIZE = 24;
+
+	/* Rows with an expander are at least that high. Use the same height for all rows in
+	 * both views, as they scroll together. */
+	gint row_height = -1;
+	if (uniform)
+		{
+		constexpr gint CELL_PADDING = 2;
+		g_autoptr(PangoLayout) layout = gtk_widget_create_pango_layout(vf->listview, "Ay");
+		for (gint i = 1; i < lines; i++)
+			{
+			g_autofree gchar *text = g_strconcat(pango_layout_get_text(layout), "\nAy", nullptr);
+			pango_layout_set_text(layout, text, -1);
+			}
+		pango_layout_get_pixel_size(layout, nullptr, &row_height);
+		row_height = std::max(row_height + (2 * CELL_PADDING), EXPANDER_SIZE);
+		}
+
+	/* Measuring again moves the rows for a moment. Avoid that if nothing changed, as
+	 * the thumbnails to load depend on the rows in view. */
+	const gint thumb_height = info->thumbs_enabled ? options->thumbnails.size.height : 0;
+	if (gtk_tree_view_get_fixed_height_mode(GTK_TREE_VIEW(vf->listview)) == uniform &&
+	    info->row_lines == lines && info->row_height == row_height && info->row_thumb_height == thumb_height) return FALSE;
+
+	for (auto *tree : {vf->listview, info->details_view})
+		{
+		/* switching the mode makes GTK measure the row height again */
+		gtk_tree_view_set_fixed_height_mode(GTK_TREE_VIEW(tree), FALSE);
+
+		g_autoptr(GList) columns = gtk_tree_view_get_columns(GTK_TREE_VIEW(tree));
+		for (GList *work = columns; work; work = work->next)
+			{
+			auto *column = static_cast<GtkTreeViewColumn *>(work->data);
+			const gint store_idx = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(column), "column_store_idx"));
+			if (store_idx == FILE_COLUMN_EXPANDED)
+				{
+				gtk_tree_view_column_set_sizing(column, uniform ? GTK_TREE_VIEW_COLUMN_FIXED : GTK_TREE_VIEW_COLUMN_AUTOSIZE);
+				gtk_tree_view_column_set_fixed_width(column, uniform ? EXPANDER_SIZE : -1);
+				continue;
+				}
+			if (std::find(std::cbegin(text_width_columns), std::cend(text_width_columns), store_idx) == std::cend(text_width_columns)) continue;
+
+			gtk_tree_view_column_set_sizing(column, uniform ? GTK_TREE_VIEW_COLUMN_FIXED : GTK_TREE_VIEW_COLUMN_GROW_ONLY);
+			if (!uniform) gtk_tree_view_column_set_fixed_width(column, -1);
+			g_autoptr(GList) cells = gtk_cell_layout_get_cells(GTK_CELL_LAYOUT(column));
+			gtk_cell_renderer_set_fixed_size(GTK_CELL_RENDERER(cells->data), -1, row_height);
+			}
+
+		if (uniform) gtk_tree_view_set_fixed_height_mode(GTK_TREE_VIEW(tree), TRUE);
+		}
+	info->row_lines = lines;
+	info->row_height = row_height;
+	info->row_thumb_height = thumb_height;
+	return TRUE;
+}
+
+/** @return see vflist_set_row_height() */
+static gboolean vflist_listview_set_columns(ViewFile *vf)
 {
 	GtkTreeViewColumn *column;
 	const gboolean split_details = !VFLIST(vf)->thumbs_enabled;
@@ -1900,12 +2069,12 @@ static void vflist_listview_set_columns(ViewFile *vf)
 	gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(VFLIST(vf)->details_view), FALSE);
 
 	column = gtk_tree_view_get_column(GTK_TREE_VIEW(vf->listview), FILE_VIEW_COLUMN_THUMB);
-	if (!column) return;
+	if (!column) return FALSE;
 
 	gtk_tree_view_column_set_fixed_width(column, options->thumbnails.size.width + 4);
 
 	g_autoptr(GList) list = gtk_cell_layout_get_cells(GTK_CELL_LAYOUT(column));
-	if (!list) return;
+	if (!list) return FALSE;
 
 	g_object_set(list->data,
 	             "fixed_width", options->thumbnails.size.width,
@@ -1917,26 +2086,28 @@ static void vflist_listview_set_columns(ViewFile *vf)
 	                                 gtk_tree_view_get_column(GTK_TREE_VIEW(vf->listview), FILE_VIEW_COLUMN_EXPANDER));
 
 	column = gtk_tree_view_get_column(GTK_TREE_VIEW(vf->listview), FILE_VIEW_COLUMN_FORMATTED);
-	if (!column) return;
+	if (!column) return FALSE;
 	gtk_tree_view_column_set_visible(column, !options->show_star_rating);
 
 	column = gtk_tree_view_get_column(GTK_TREE_VIEW(vf->listview), FILE_VIEW_COLUMN_FORMATTED_WITH_STARS);
-	if (!column) return;
+	if (!column) return FALSE;
 	gtk_tree_view_column_set_visible(column, options->show_star_rating);
 
 	const gboolean multiline = vflist_is_multiline(vf);
 
 	column = gtk_tree_view_get_column(GTK_TREE_VIEW(vf->listview), FILE_VIEW_COLUMN_STAR_RATING);
-	if (!column) return;
+	if (!column) return FALSE;
 	gtk_tree_view_column_set_visible(column, !multiline && options->show_star_rating);
 
 	column = gtk_tree_view_get_column(GTK_TREE_VIEW(vf->listview), FILE_VIEW_COLUMN_SIZE);
-	if (!column) return;
+	if (!column) return FALSE;
 	gtk_tree_view_column_set_visible(column, !multiline && !split_details);
 
 	column = gtk_tree_view_get_column(GTK_TREE_VIEW(vf->listview), FILE_VIEW_COLUMN_DATE);
-	if (!column) return;
+	if (!column) return FALSE;
 	gtk_tree_view_column_set_visible(column, !multiline && !split_details);
+
+	return vflist_set_row_height(vf);
 }
 #ifndef SHOW_ALL_DEPRECATED_WARNINGS
 G_GNUC_END_IGNORE_DEPRECATIONS
@@ -1965,7 +2136,8 @@ static void vflist_populate_view(ViewFile *vf, gboolean force)
 
 	vf_thumb_stop(vf);
 	vf_star_stop(vf);
-	vflist_listview_set_columns(vf);
+	const gboolean row_height_changed = vflist_listview_set_columns(vf);
+	const gboolean font_changed = vflist_char_widths_update(vf);
 
 	if (!vf->list)
 		{
@@ -1977,7 +2149,8 @@ static void vflist_populate_view(ViewFile *vf, gboolean force)
 
 	selected = vflist_selection_get_list(vf);
 
-	vflist_setup_iter_recursive(vf, store, nullptr, vf->list, selected, force || thumb_size_changed);
+	vflist_setup_iter_recursive(vf, store, nullptr, vf->list, selected, force || thumb_size_changed || font_changed || row_height_changed);
+	vflist_text_widths_apply(vf);
 
 	if (selected && vflist_selection_count(vf) == 0)
 		{
@@ -2204,6 +2377,7 @@ gboolean vflist_set_fd(ViewFile *vf, FileData *dir_fd)
 
 	/* force complete reload */
 	vflist_store_clear(vf, TRUE);
+	std::fill(std::begin(VFLIST(vf)->text_widths), std::end(VFLIST(vf)->text_widths), 0);
 
 	file_data_list_free(vf->list);
 	vf->list = nullptr;

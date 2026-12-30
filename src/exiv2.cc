@@ -42,6 +42,7 @@
 #include "debug.h"
 #include "filedata.h"
 #include "filefilter.h"
+#include "jpeg-parser.h"
 #include "metadata.h"
 #include "misc.h"
 #include "options.h"
@@ -220,7 +221,7 @@ public:
 				{
 				// Profile parsing must also survive truncation by an external editor.
 				gsize length;
-				g_autofree auto *data = read_file_snapshot(pathl, length);
+				g_autofree auto *data = image_metadata_read_snapshot(pathl, length, G_MAXSIZE);
 				if (data) exif_jpeg_parse_color(this, data, length);
 				}
 			}

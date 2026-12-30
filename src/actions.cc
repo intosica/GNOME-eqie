@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <string>
+#include <unordered_map>
 
 #include <gdk/gdk.h>
 #include <glib-object.h>
@@ -187,6 +188,32 @@ void registered_accels_ensure()
 		}
 }
 
+/**
+ * @brief Set the accelerators of an action, unless they are set already
+ *
+ * GTK rebuilds its shortcut tables and refreshes the menus on every call, and
+ * all actions are updated whenever the focus enters or leaves a text box.
+ */
+void application_accels_set(GtkApplication *app, const char *detailed_action, const char * const *accels)
+{
+	using AppliedAccels = std::unordered_map<std::string, std::string>;
+	constexpr const gchar *APPLIED_ACCELS = "geeqie-applied-accels";
+
+	auto *applied = static_cast<AppliedAccels *>(g_object_get_data(G_OBJECT(app), APPLIED_ACCELS));
+	if (!applied)
+		{
+		applied = new AppliedAccels;
+		g_object_set_data_full(G_OBJECT(app), APPLIED_ACCELS, applied, [](gpointer data) { delete static_cast<AppliedAccels *>(data); });
+		}
+
+	g_autofree gchar *joined = g_strjoinv(";", const_cast<gchar **>(accels));
+	std::string &current = (*applied)[detailed_action];
+	if (current == joined) return;
+
+	current = joined;
+	gtk_application_set_accels_for_action(app, detailed_action, accels);
+}
+
 void registered_accels_set(GtkApplication *app, const char *detailed_action, GStrv accels)
 {
 	if (!app || !detailed_action || !accels)
@@ -208,7 +235,7 @@ void registered_accels_set(GtkApplication *app, const char *detailed_action, GSt
 		g_ptr_array_add(active, *accel);
 		}
 	g_ptr_array_add(active, nullptr);
-	gtk_application_set_accels_for_action(app, detailed_action, reinterpret_cast<const char * const *>(active->pdata));
+	application_accels_set(app, detailed_action, reinterpret_cast<const char * const *>(active->pdata));
 }
 
 const ActionDef *focused_context_actions(GtkWindow *window)
@@ -277,7 +304,7 @@ void registered_accels_apply(GtkApplication *app, GtkWindow *window)
 			if (!g_hash_table_contains(reserved, normalized)) g_ptr_array_add(active, *accel);
 			}
 		g_ptr_array_add(active, nullptr);
-		gtk_application_set_accels_for_action(app, detailed_action, reinterpret_cast<const char * const *>(active->pdata));
+		application_accels_set(app, detailed_action, reinterpret_cast<const char * const *>(active->pdata));
 		}
 }
 
@@ -346,8 +373,8 @@ void reload_registered_accels(GtkApplication *app, GKeyFile *accels_keyfile)
 		const auto *detailed_action = static_cast<const char *>(key);
 		g_auto(GStrv) accels = g_key_file_get_string_list(accels_keyfile, detailed_action, "accels", nullptr, nullptr);
 		if (!accels) accels = g_new0(gchar *, 1);
-		gtk_application_set_accels_for_action(app, detailed_action,
-		                                      registered_accels_suppressed ? empty_accels : const_cast<const char * const *>(accels));
+		application_accels_set(app, detailed_action,
+		                       registered_accels_suppressed ? empty_accels : const_cast<const char * const *>(accels));
 		g_hash_table_iter_replace(&iter, g_steal_pointer(&accels));
 		}
 	++accels_generation;

@@ -46,6 +46,7 @@
 #include "history-list.h"
 #include "image.h"
 #include "intl.h"
+#include "layout-util.h"
 #include "main-defines.h"
 #include "metadata.h"
 #include "misc.h"
@@ -2662,6 +2663,13 @@ static void file_util_rename_full(FileData *source_fd, GList *flist, const gchar
 static void file_util_start_editor_full(const gchar *key, FileData *source_fd, GList *flist, const gchar *dest_path, const gchar *working_directory, GtkWidget *parent, UtilityPhase phase)
 {
 	UtilityData *ud;
+
+	if (editor_is_open_with(key) && (source_fd || flist))
+		{
+		open_with_dialog_show(source_fd ? source_fd : static_cast<FileData *>(flist->data), parent);
+		file_data_list_free(flist);
+		return;
+		}
 
 	if (editor_no_param(key))
 		{

@@ -1172,7 +1172,7 @@ ExifData *exif_read(gchar *path, gchar *, GHashTable *)
 	if (!path) return nullptr;
 
 	g_autofree gchar *pathl = path_from_utf8(path);
-	g_autofree auto *f = read_file_snapshot(pathl, size_bytes, nullptr, G_MAXINT);
+	g_autofree auto *f = image_metadata_read_snapshot(pathl, size_bytes, G_MAXINT);
 	if (!f) return nullptr;
 	const gint size = size_bytes;
 

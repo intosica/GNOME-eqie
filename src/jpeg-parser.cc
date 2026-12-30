@@ -25,6 +25,8 @@
 #include <cstring>
 #include <functional>
 
+#include "ui-fileops.h"
+
 namespace
 {
 
@@ -237,6 +239,51 @@ gboolean is_jpeg_container(const guchar *data, guint size)
 	return data != nullptr && size >= 2
 	    && data[0] == JPEG_MARKER
 	    && data[1] == JPEG_MARKER_SOI;
+}
+
+/** @brief Whether the data covers all segments before the compressed image */
+static bool jpeg_header_is_complete(const guchar *data, gsize size)
+{
+	constexpr guchar MARKER_SOS = 0xDA;
+
+	gsize offset = 2; /* start of image */
+	while (offset + 4 <= size)
+		{
+		/* jpeg_segment_find() does not look any further either */
+		if (data[offset] != JPEG_MARKER || data[offset + 1] == MARKER_SOS || data[offset + 1] == JPEG_MARKER_EOI) return true;
+
+		offset += 2 + (static_cast<gsize>(data[offset + 2]) << 8) + data[offset + 3];
+		}
+	return false;
+}
+
+/**
+ * @brief Read the part of an image file that can contain metadata
+ * @param path in the file system encoding
+ * @param size_out number of bytes read
+ * @param maximum largest number of bytes to read
+ * @return data to be freed with g_free(), or nullptr
+ *
+ * This is called in the main thread. Reading all of a large image takes too long
+ * there, and the parsers only use the segments at the start of a JPEG file. They
+ * do not support PNG metadata at all.
+ */
+guchar *image_metadata_read_snapshot(const gchar *path, gsize &size_out, gsize maximum)
+{
+	constexpr gsize HEADER_SIZE = 256 * 1024;
+	constexpr std::string_view jpeg_magic{ "\xFF\xD8" }; // NOTRANSLATE: File signature.
+	constexpr std::string_view png_magic{ "\x89PNG" }; // NOTRANSLATE: File signature.
+
+	g_autofree guchar *header = read_file_snapshot(path, size_out, nullptr, std::min(HEADER_SIZE, maximum));
+	if (!header || size_out < HEADER_SIZE || maximum <= HEADER_SIZE) return g_steal_pointer(&header);
+
+	if (memcmp(header, png_magic.data(), png_magic.size()) == 0 ||
+	    (memcmp(header, jpeg_magic.data(), jpeg_magic.size()) == 0 && jpeg_header_is_complete(header, size_out)))
+		{
+		return g_steal_pointer(&header);
+		}
+
+	return read_file_snapshot(path, size_out, nullptr, maximum);
 }
 
 bool jpeg_segment_find(const guchar *data, guint size,

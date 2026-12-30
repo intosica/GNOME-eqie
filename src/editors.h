@@ -158,6 +158,7 @@ EditorFlags start_editor_from_filelist_full(const gchar *key, GList *list, const
 gboolean editor_window_flag_set(const gchar *key);
 gboolean editor_is_filter(const gchar *key);
 gboolean editor_no_param(const gchar *key);
+bool editor_is_open_with(const gchar *key);
 const gchar *editor_get_error_str(EditorFlags flags);
 
 EditorDescription *get_editor_by_command(const gchar *key);

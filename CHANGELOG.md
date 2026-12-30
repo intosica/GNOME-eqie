@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1 - 2026-12-30
+
+### Changed
+- Large folders: images appear right away in the list view and no longer wait until all rows are measured.
+- Large folders load faster, as hidden files are looked up once for each folder.
+- Large images: files are read in the background, and metadata is read without loading the whole file.
+- The image cache grows for images too large for it, if memory allows, so that read ahead works for them.
+- The Plugins menu opens quickly with many files selected, and plugins load faster on startup.
+- Moving the focus into or out of a text box no longer sets all keyboard shortcuts again.
+
+### Fixed
+- Scrolling with the pointer beside an open menu, or over the parent of a submenu, scrolls the menu. It closed the menu and then changed the image.
+- The **Open With** plugin did nothing. It now shows the application chooser directly instead of starting a second process.
+
 ## 1.0 - 2026-12-30
 
 First GNOME-eqie release, based on Geeqie 3.6.

@@ -28,9 +28,11 @@
 #include <string>
 
 #include <glib.h>
+#include <glib/gstdio.h>
 
 #include "filedata.h"
 #include "filefilter.h"
+#include "options.h"
 
 namespace {
 
@@ -75,6 +77,44 @@ class FileDataSortTest : public t::Test
 	FileData::FileList::SortSettings default_sort = {SORT_NAME, TRUE, TRUE};
 	FileData::FileList::SortSettings reverse_sort = {SORT_NAME, FALSE, TRUE};
 };
+
+TEST(FileListHidden, DotFilesAndNamesInHiddenFileAreSkipped)
+{
+	if (!options) options = conf_options_new();
+	const auto saved = options->file_filter;
+	options->file_filter.disable = TRUE;
+	g_autofree gchar *directory = g_dir_make_tmp("geeqie-hidden-XXXXXX", nullptr);
+	ASSERT_NE(directory, nullptr);
+	for (const gchar *name : {"a.jpg", "b.jpg", ".c.jpg", ".hidden"})
+		{
+		g_autofree gchar *path = g_build_filename(directory, name, nullptr);
+		ASSERT_TRUE(g_file_set_contents(path, "b.jpg\n", -1, nullptr));
+		}
+	const auto count = [directory](gboolean show, gboolean dot_only)
+		{
+		options->file_filter.show_hidden_files = show;
+		options->file_filter.dot_prefix_hidden_files = dot_only;
+		FileData *dir_fd = file_data_new_dir(directory);
+		GList *files = nullptr;
+		filelist_read(dir_fd, &files, nullptr);
+		const guint result = g_list_length(files);
+		file_data_list_free(files);
+		file_data_unref(dir_fd);
+		return result;
+		};
+
+	EXPECT_EQ(count(FALSE, FALSE), 1U);
+	EXPECT_EQ(count(FALSE, TRUE), 2U);
+	EXPECT_EQ(count(TRUE, FALSE), 4U);
+
+	options->file_filter = saved;
+	for (const gchar *name : {"a.jpg", "b.jpg", ".c.jpg", ".hidden"})
+		{
+		g_autofree gchar *path = g_build_filename(directory, name, nullptr);
+		g_remove(path);
+		}
+	g_rmdir(directory);
+}
 
 TEST_F(FileDataSortTest, BasicCompare)
 {

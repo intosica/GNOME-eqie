@@ -135,14 +135,25 @@ void color_label_cell_data(GtkTreeViewColumn *view_column, GtkCellRenderer *rend
 G_GNUC_END_IGNORE_DEPRECATIONS
 #endif
 
-void color_label_refresh_visible(ViewFile *vf)
+/**
+ * @brief Read the color labels of files in view
+ * @return false if the time slice was used up and more files remain
+ *
+ * Reading the metadata of a large image can take tens of milliseconds.
+ */
+bool color_label_refresh_visible(ViewFile *vf)
 {
-	if (!options->color_labels.enabled || !gtk_widget_get_mapped(vf->listview)) return;
+	constexpr gint64 TIME_SLICE = 8 * G_TIME_SPAN_MILLISECOND;
+	const gint64 end = g_get_monotonic_time() + TIME_SLICE;
+
+	if (!options->color_labels.enabled || !gtk_widget_get_mapped(vf->listview)) return true;
 	const auto visible = vf->type == FILEVIEW_ICON ? vficon_thumb_visible(vf) : vflist_thumb_visible(vf);
 	for (auto *fd : visible)
 		{
 		if (fd->color_label && fd->color_label_version == fd->version) continue;
+		if (g_get_monotonic_time() > end) return false;
 		color_label_read(fd);
 		vf_set_thumb_fd(vf, fd);
 		}
+	return true;
 }

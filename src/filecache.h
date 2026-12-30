@@ -54,6 +54,7 @@ class FileCache {
 	bool get(FileData *fd);
 	void put(FileData *fd, size_t size);
 	void set_max_size(size_t size);
+	size_t size() const { return size_; }
 
     private:
 	struct Entry {

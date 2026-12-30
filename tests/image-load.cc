@@ -4,6 +4,7 @@
 
 #include <cstring>
 #include <memory>
+#include <string>
 
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <glib-object.h>
@@ -15,6 +16,7 @@
 #include "filedata.h"
 #include "image-load.h"
 #include "image-load-gdk.h"
+#include "jpeg-parser.h"
 #include "options.h"
 #include "ui-fileops.h"
 
@@ -48,7 +50,7 @@ protected:
 	gchar *path = nullptr;
 };
 
-TEST_P(ImageLoaderSource, TruncationDoesNotInvalidatePreparedInput)
+TEST_P(ImageLoaderSource, TruncationWhileLoadingIsSafe)
 {
 	g_autoptr(GdkPixbuf) source = gdk_pixbuf_new(GDK_COLORSPACE_RGB, FALSE, 8, 256, 128);
 	gdk_pixbuf_fill(source, 0x204060ff);
@@ -59,16 +61,14 @@ TEST_P(ImageLoaderSource, TruncationDoesNotInvalidatePreparedInput)
 	auto fd = FileData::new_simple(path);
 	g_autoptr(ImageLoader) loader = image_loader_new(fd);
 	ASSERT_TRUE(image_loader_start(loader));
-	ASSERT_EQ(loader->bytes_total, length);
 
 	// Truncate the same inode, rather than atomically replacing the path.
-	// Reading the original file-backed mapping here would raise SIGBUS even
-	// if the worker had already finished decoding before the truncation.
+	// Using a file-backed mapping would raise SIGBUS here. The loader thread
+	// reads the file, so it either has all of the data or reports an error.
 	{
 		g_autoptr(FILE) output = g_fopen(path, "wb");
 		ASSERT_NE(output, nullptr);
 	}
-	EXPECT_EQ(std::memcmp(loader->input_buffer, encoded, length), 0);
 	const gint64 deadline = g_get_monotonic_time() + 5 * G_TIME_SPAN_SECOND;
 	while (!image_loader_get_is_done(loader) && g_get_monotonic_time() < deadline)
 		{
@@ -77,7 +77,11 @@ TEST_P(ImageLoaderSource, TruncationDoesNotInvalidatePreparedInput)
 		}
 	ASSERT_TRUE(image_loader_get_is_done(loader));
 	g_autoptr(GError) error = image_loader_dup_error(loader);
-	EXPECT_EQ(error, nullptr);
+	if (error)
+		{
+		EXPECT_EQ(image_loader_get_pixbuf(loader), nullptr);
+		return;
+		}
 	GdkPixbuf *decoded = image_loader_get_pixbuf(loader);
 	ASSERT_NE(decoded, nullptr);
 	EXPECT_EQ(gdk_pixbuf_get_width(decoded), 256);
@@ -95,6 +99,39 @@ TEST_P(ImageLoaderSource, TruncationDoesNotInvalidatePreparedInput)
 #  define TIFF_ARG
 #endif
 INSTANTIATE_TEST_SUITE_P(Formats, ImageLoaderSource, testing::Values("png" JPEG_ARG TIFF_ARG));
+
+TEST(ImageLoader, MetadataSnapshotReadsOnlyTheHeader)
+{
+	g_autofree gchar *directory = g_dir_make_tmp("geeqie-loader-header-XXXXXX", nullptr);
+	ASSERT_NE(directory, nullptr);
+	g_autofree gchar *path = g_build_filename(directory, "source", nullptr);
+	constexpr gsize FILE_SIZE = 4 * 1024 * 1024;
+	const std::string segment = std::string("\xFF\xE2\xFF\xFF", 4) + std::string(0xFFFD, 'x');
+	const std::string scan("\xFF\xDA\x00\x02", 4);
+
+	const auto snapshot_size = [&](std::string data)
+		{
+		data.resize(FILE_SIZE, 'x');
+		EXPECT_TRUE(g_file_set_contents(path, data.data(), data.size(), nullptr));
+		gsize length = 0;
+		g_autofree guchar *buffer = image_metadata_read_snapshot(path, length, G_MAXSIZE);
+		EXPECT_NE(buffer, nullptr);
+		if (buffer) EXPECT_EQ(std::memcmp(buffer, data.data(), length), 0);
+		return length;
+		};
+
+	EXPECT_LT(snapshot_size("\xFF\xD8" + segment + scan), FILE_SIZE);
+	EXPECT_LT(snapshot_size("\x89PNG"), FILE_SIZE);
+
+	// A header larger than the first read, and formats with metadata anywhere
+	std::string large("\xFF\xD8");
+	for (int i = 0; i < 20; ++i) large += segment;
+	EXPECT_EQ(snapshot_size(large + scan), FILE_SIZE);
+	EXPECT_EQ(snapshot_size("II*"), FILE_SIZE);
+
+	g_remove(path);
+	g_rmdir(directory);
+}
 
 TEST(ImageLoader, EmptySourceReportsReadFailure)
 {

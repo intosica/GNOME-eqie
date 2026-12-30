@@ -972,39 +972,36 @@ static void open_with_portal_response_cb(GObject *source, GAsyncResult *result, 
 		}
 }
 
-static void layout_menu_open_with_cb(GSimpleAction *, GVariant *, gpointer)
+/** @brief Let the user choose an application to open a file with */
+void open_with_dialog_show(FileData *fd, GtkWidget *parent)
 {
-	auto lw = get_current_layout();
-	FileData *fd;
 	GtkWidget *widget;
 	OpenWithData *open_with_data;
+	GtkRoot *root = parent ? gtk_widget_get_root(parent) : nullptr;
+	GtkWindow *window = GTK_IS_WINDOW(root) ? GTK_WINDOW(root) : nullptr;
 
-	g_autoptr(FileDataList) selection = layout_selection_list(lw);
-	if (selection)
+	if (fd)
 		{
 		if (g_file_test("/.flatpak-info", G_FILE_TEST_EXISTS) || g_getenv("SNAP"))
 			{
-			auto *source = static_cast<FileData *>(selection->data);
-			g_autoptr(GFile) file = g_file_new_for_path(source->path);
+			g_autoptr(GFile) file = g_file_new_for_path(fd->path);
 			g_autoptr(GtkFileLauncher) launcher = gtk_file_launcher_new(file);
 			gtk_file_launcher_set_always_ask(launcher, TRUE);
 			gtk_file_launcher_set_writable(launcher, TRUE);
 			// Sandboxed packages must use the host chooser, not bundled desktop files.
-			gtk_file_launcher_launch(launcher, GTK_WINDOW(lw->window), nullptr, open_with_portal_response_cb,
-			                         new OpenWithPortalData(lw->window));
+			gtk_file_launcher_launch(launcher, window, nullptr, open_with_portal_response_cb,
+			                         new OpenWithPortalData(GTK_WIDGET(window)));
 			}
 		else
 			{
 			open_with_data = g_new(OpenWithData, 1);
-
-			fd = static_cast<FileData *>(selection->data);
 
 			open_with_data->g_file_list = g_list_append(nullptr, g_file_new_for_path(fd->path));
 
 #ifndef SHOW_ALL_DEPRECATED_WARNINGS
 			G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 #endif
-			open_with_data->app_chooser_dialog = gtk_app_chooser_dialog_new(nullptr, GTK_DIALOG_MODAL, G_FILE(g_list_first(open_with_data->g_file_list)->data));
+			open_with_data->app_chooser_dialog = gtk_app_chooser_dialog_new(window, GTK_DIALOG_MODAL, G_FILE(g_list_first(open_with_data->g_file_list)->data));
 
 			widget = gtk_app_chooser_dialog_get_widget(GTK_APP_CHOOSER_DIALOG(open_with_data->app_chooser_dialog));
 
@@ -1021,6 +1018,14 @@ static void layout_menu_open_with_cb(GSimpleAction *, GVariant *, gpointer)
 			gtk_window_present(GTK_WINDOW(open_with_data->app_chooser_dialog));
 			}
 		}
+}
+
+static void layout_menu_open_with_cb(GSimpleAction *, GVariant *, gpointer)
+{
+	auto *lw = get_current_layout();
+
+	g_autoptr(FileDataList) selection = layout_selection_list(lw);
+	if (selection) open_with_dialog_show(static_cast<FileData *>(selection->data), lw->window);
 }
 
 static void layout_menu_loupe_cb(GSimpleAction *, GVariant *, gpointer data)

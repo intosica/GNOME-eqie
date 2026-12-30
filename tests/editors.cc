@@ -538,6 +538,18 @@ TEST_F(PluginDiscovery, ExplicitExtensionsOverrideMimeTypes)
 	EXPECT_EQ(get_editor_by_command("unknown-mime.desktop"), nullptr);
 }
 
+TEST_F(PluginDiscovery, OpenWithPluginIsHandledInProcess)
+{
+	write_plugin("open.desktop", "Exec=gnome-eqie --action=open-with %f\n");
+	write_plugin("other.desktop", "Exec=gnome-eqie --action=other %f\n");
+	write_plugin("foreign.desktop", "Exec=tool --action=open-with %f\n");
+	install(editor_load_desktop_files({folder()}, nullptr));
+	EXPECT_TRUE(editor_is_open_with("open.desktop"));
+	EXPECT_FALSE(editor_is_open_with("other.desktop"));
+	EXPECT_FALSE(editor_is_open_with("foreign.desktop"));
+	EXPECT_FALSE(editor_is_open_with("missing.desktop"));
+}
+
 TEST_F(PluginDiscovery, EmptyAndCancelledDiscovery)
 {
 	EXPECT_TRUE(editor_load_desktop_files({folder(), folder("missing")}, nullptr).empty());

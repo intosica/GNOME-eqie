@@ -96,6 +96,8 @@ struct MPOData {
 
 MPOData jpeg_get_mpo_data(const guchar *data, guint size);
 
+guchar *image_metadata_read_snapshot(const gchar *path, gsize &size_out, gsize maximum);
+
 #endif
 
 /* vim: set shiftwidth=8 softtabstop=0 cindent cinoptions={1s: */

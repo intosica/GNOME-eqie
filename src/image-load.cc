@@ -21,6 +21,10 @@
 
 #include "image-load.h"
 
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <algorithm>
 #include <cstring>
 
 #include <gio/gio.h>
@@ -268,6 +272,7 @@ static void image_loader_finalize(GObject *object)
 	g_clear_object(&il->cancellable);
 	g_free(il->external_select);
 	g_free(il->external_extract);
+	g_free(il->source_path);
 
 	if (il->error) DEBUG_LOG(DebugCategory::IMAGE, 1, "%s", image_loader_get_error(il)); // NOTRANSLATE: Diagnostic message.
 
@@ -912,18 +917,62 @@ static gboolean image_loader_begin(ImageLoader *il)
 /**************************************************************************************/
 /* the following functions are always executed in the main thread */
 
-/** @brief Prepare encoded data independently of subsequent source-file changes. */
-static gboolean image_loader_read_source(ImageLoader *il)
+/**
+ * @brief Prepare encoded data independently of subsequent source-file changes.
+ *
+ * May be executed in the loader thread, so it must not use the path of the
+ * FileData: renaming the file replaces it.
+ */
+static gboolean image_loader_read_source(ImageLoader *il, const gchar *path)
 {
-	g_autofree gchar *path = path_from_utf8(il->fd->path);
 	gsize maximum = G_MAXSIZE;
 #if HAVE_FFMPEGTHUMBNAILER
 	// The video backend opens the path itself and does not consume this buffer.
 	if (il->fd->format_class == FORMAT_CLASS_VIDEO) maximum = 4096;
 #endif
-	il->input_buffer = read_file_snapshot(path, il->bytes_total, &il->error, maximum,
+	gsize bytes_total = 0;
+	il->input_buffer = read_file_snapshot(path, bytes_total, &il->error, maximum,
 	    [il]() { return image_loader_get_stopping(il); });
+
+	g_autoptr(GMutexLocker) locker = g_mutex_locker_new(il->data_mutex);
+	il->bytes_total = bytes_total;
 	return il->input_buffer != nullptr;
+}
+
+/**
+ * @brief Whether a file may contain a preview image to use in place of the image
+ *
+ * Looking for one parses the metadata in the main thread. Do not do that for
+ * formats that are always decoded directly.
+ */
+static gboolean image_loader_may_have_preview(const ImageLoader *il)
+{
+	if (il->fd->format_class == FORMAT_CLASS_RAWIMAGE) return TRUE;
+	if (options->thumbnails.use_exif && il->requested_width > 0) return TRUE;
+
+	constexpr const gchar *direct_formats[] = {
+		".jpg", ".jpeg", ".jpe", ".png", ".gif", ".webp", ".bmp", ".svg", ".svgz", ".avif", ".heic", ".heif", ".jxl"
+	};
+	return std::none_of(std::cbegin(direct_formats), std::cend(direct_formats), [il](const gchar *extension)
+		{
+		return il->fd->extension && g_ascii_strcasecmp(il->fd->extension, extension) == 0;
+		});
+}
+
+/** @brief Read the file now, or leave that to the loader thread */
+static gboolean image_loader_prepare_source(ImageLoader *il)
+{
+	g_autofree gchar *path = path_from_utf8(il->fd->path);
+
+	/* Report files that cannot be read right away, as callers may use another file then */
+	struct stat st;
+	if (!il->thread || stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || access(path, R_OK) != 0)
+		{
+		return image_loader_read_source(il, path);
+		}
+
+	il->source_path = g_steal_pointer(&path);
+	return TRUE;
 }
 
 static gboolean image_loader_setup_source(ImageLoader *il)
@@ -934,10 +983,10 @@ static gboolean image_loader_setup_source(ImageLoader *il)
 
 #if HAVE_FFMPEGTHUMBNAILER
 	// Video frames come from the video backend, not RAW preview extraction.
-	if (il->fd && il->fd->format_class == FORMAT_CLASS_VIDEO) return image_loader_read_source(il);
+	if (il->fd && il->fd->format_class == FORMAT_CLASS_VIDEO) return image_loader_prepare_source(il);
 #endif
 
-	if (il->fd)
+	if (il->fd && image_loader_may_have_preview(il))
 		{
 		ExifData *exif = exif_read_fd(il->fd);
 
@@ -988,8 +1037,8 @@ static gboolean image_loader_setup_source(ImageLoader *il)
 
 	if (!il->input_buffer)
 		{
-		if (!image_loader_read_source(il)) return FALSE;
 		il->preview_free = nullptr;
+		if (!image_loader_prepare_source(il)) return FALSE;
 		}
 
 	return TRUE;
@@ -1141,7 +1190,9 @@ static void image_loader_thread_run(gpointer data, gpointer user_data)
 		image_loader_thread_wait_high(il, prio);
 		}
 
-	const gboolean err = g_cancellable_is_cancelled(il->cancellable) || !image_loader_begin(il);
+	const gboolean err = g_cancellable_is_cancelled(il->cancellable) ||
+	                     (il->source_path && !image_loader_read_source(il, il->source_path)) ||
+	                     !image_loader_begin(il);
 
 	if (err)
 		{
@@ -1167,6 +1218,9 @@ static void image_loader_thread_run(gpointer data, gpointer user_data)
 		}
 
 	image_loader_stop_loader(il);
+
+	/* Previews are registered with, and freed by, the main thread */
+	if (!il->preview_free) image_loader_stop_source(il);
 
 	if (il->idle_priority <= G_PRIORITY_DEFAULT_IDLE)
 		{

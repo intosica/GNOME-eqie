@@ -234,6 +234,7 @@ GdkPixbuf *image_get_complete_pixbuf(FileData *fd)
 static void image_read_ahead_start(ImageWindow *imd);
 static void image_cache_set(ImageWindow *imd, FileData *fd);
 static FileCache *image_get_cache();
+static FileCache *image_cache_instance();
 
 /*
  *-------------------------------------------------------------------
@@ -940,6 +941,50 @@ void image_set_ignore_alpha(ImageWindow *imd, gboolean ignore_alpha)
 
 /*
  *-------------------------------------------------------------------
+ * cache size
+ *-------------------------------------------------------------------
+ */
+
+/** Size of the image loaded last, see image_cache_budget() */
+static gsize image_cache_last_bytes = 0;
+
+/** @brief Memory that can be used without swapping, or 0 if unknown */
+static gsize memory_available()
+{
+	g_autofree gchar *contents = nullptr;
+	if (!g_file_get_contents("/proc/meminfo", &contents, nullptr, nullptr)) return 0; // NOTRANSLATE: System file.
+
+	const gchar *line = strstr(contents, "MemAvailable:"); // NOTRANSLATE: System file entry.
+	return line ? g_ascii_strtoull(line + strlen("MemAvailable:"), nullptr, 10) * 1024 : 0; // NOTRANSLATE: System file entry.
+}
+
+/**
+ * @brief Number of bytes to use for decoded images
+ *
+ * This is the size set in the preferences. Images that are too large for it could
+ * never be cached or read ahead, so each one would be decoded again whenever it is
+ * shown. Make room for the current image and its neighbors then, if memory allows.
+ */
+static gsize image_cache_budget()
+{
+	const gsize configured = static_cast<gsize>(std::max(0, options->image.image_cache_max)) * 1048576;
+	const gsize wanted = image_cache_last_bytes * 3;
+	if (configured == 0 || wanted <= configured) return configured;
+
+	static gint64 checked = 0;
+	static gsize limit = 0;
+	const gint64 now = g_get_monotonic_time();
+	if (checked == 0 || now - checked > G_TIME_SPAN_SECOND)
+		{
+		/* the images cached so far could be replaced */
+		limit = (memory_available() + image_cache_instance()->size()) / 4;
+		checked = now;
+		}
+	return std::max(configured, std::min(wanted, limit));
+}
+
+/*
+ *-------------------------------------------------------------------
  * read ahead (prebuffer)
  *-------------------------------------------------------------------
  */
@@ -984,7 +1029,7 @@ static void image_read_ahead_done_cb(ImageLoader *, gpointer data)
 	auto *imd = static_cast<ImageWindow *>(data);
 	if (!imd->read_ahead_fd || !imd->read_ahead_il) return;
 	auto *pixbuf = image_loader_get_pixbuf(imd->read_ahead_il);
-	const gsize budget = static_cast<gsize>(std::max(0, options->image.image_cache_max)) * 1048576;
+	const gsize budget = image_cache_budget();
 	const gsize bytes = pixbuf ? gdk_pixbuf_get_byte_length(pixbuf) : 0;
 	if (pixbuf && bytes <= budget && imd->read_ahead_bytes <= budget - bytes)
 		{
@@ -1023,7 +1068,7 @@ static void image_read_ahead_start(ImageWindow *imd)
 		image_read_ahead_cancel(imd);
 		return;
 		}
-	const gsize budget = static_cast<gsize>(std::max(0, options->image.image_cache_max)) * 1048576;
+	const gsize budget = image_cache_budget();
 	if (!imd->read_ahead_bytes)
 		{
 		if (auto *pixbuf = image_get_pixbuf(imd)) imd->read_ahead_bytes = gdk_pixbuf_get_byte_length(pixbuf);
@@ -1094,10 +1139,16 @@ static void image_cache_release_cb(FileData *fd)
 	fd->pixbuf = nullptr;
 }
 
-static FileCache *image_get_cache()
+static FileCache *image_cache_instance()
 {
 	static FileCache *cache = file_cache_new(image_cache_release_cb, 1);
-	file_cache_set_max_size(cache, static_cast<gulong>(options->image.image_cache_max) * 1048576); /* update from options */
+	return cache;
+}
+
+static FileCache *image_get_cache()
+{
+	auto *cache = image_cache_instance();
+	file_cache_set_max_size(cache, image_cache_budget()); /* update from options */
 	return cache;
 }
 
@@ -1157,6 +1208,8 @@ static void image_load_done_cb(ImageLoader *, gpointer data)
 	auto imd = static_cast<ImageWindow *>(data);
 
 	DEBUG_LOG(DebugCategory::IMAGE, 3, "image done"); // NOTRANSLATE: Diagnostic message.
+
+	if (auto *pixbuf = image_loader_get_pixbuf(imd->il)) image_cache_last_bytes = gdk_pixbuf_get_byte_length(pixbuf);
 
 	if (options->image.enable_read_ahead && imd->image_fd && !imd->image_fd->pixbuf && image_loader_get_pixbuf(imd->il))
 		{
@@ -2226,7 +2279,7 @@ void image_memory_pressure()
 	auto *cache = image_get_cache();
 	file_cache_set_max_size(cache, 0);
 	// Subsequent explicitly requested loads use the user's normal cache budget.
-	file_cache_set_max_size(cache, static_cast<gsize>(std::max(0, options->image.image_cache_max)) * 1048576);
+	file_cache_set_max_size(cache, image_cache_budget());
 }
 
 void image_prebuffer_set_list(ImageWindow *imd, GList *files)

@@ -30,6 +30,9 @@
 
 class FileData;
 
+constexpr gint VFLIST_CHAR_WIDTHS = 129;
+constexpr gint VFLIST_TEXT_COLUMNS = 5;
+
 struct ViewFileInfoList
 {
 	FileData *select_fd; /**< Owned reference for deferred image selection. */
@@ -39,6 +42,11 @@ struct ViewFileInfoList
 	gboolean thumbs_enabled;
 	gint thumb_width;
 	gint thumb_height;
+	gint row_lines; /**< text lines per row, or 0 if rows are measured individually */
+	gint row_height; /**< height of the text in each row, or -1 if rows are measured individually */
+	gint row_thumb_height; /**< height of the thumbnail in each row, or 0 */
+	gint char_widths[VFLIST_CHAR_WIDTHS]; /**< pixel width of ASCII characters; the last entry is for all others */
+	gint text_widths[VFLIST_TEXT_COLUMNS]; /**< widest text in each text column */
 	gboolean syncing_selection;
 	gboolean syncing_expansion;
 

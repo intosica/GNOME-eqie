@@ -33,6 +33,8 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <unordered_set>
 #include <utility>
 
 #include <glib.h>
@@ -58,6 +60,42 @@ bool file_data_is_metadata_sidecar(const FileData *fd)
 {
 	return g_ascii_strcasecmp(fd->extension, ".xmp") == 0 || g_ascii_strcasecmp(fd->extension, ".pp3") == 0 ||
 	       g_ascii_strcasecmp(fd->extension, ".arp") == 0;
+}
+
+/**
+ * @brief Read the names listed in the .hidden file of a folder
+ *
+ * Reading the list once per folder scan replaces one GIO query for each file,
+ * which dominated the time needed to read large folders.
+ */
+std::unordered_set<std::string> hidden_names_read(const gchar *dir)
+{
+	std::unordered_set<std::string> names;
+	g_autofree gchar *path = g_build_filename(dir, ".hidden", nullptr);
+	g_autofree gchar *contents = nullptr;
+	if (!g_file_get_contents(path, &contents, nullptr, nullptr)) return names;
+
+	g_auto(GStrv) lines = g_strsplit(contents, "\n", 0);
+	for (gchar **line = lines; *line; ++line)
+		{
+		if (**line) names.emplace(*line);
+		}
+	return names;
+}
+
+/** @brief FileList::is_hidden_file() for a file in a folder whose .hidden file has been read */
+bool is_hidden_name(const gchar *name, const std::unordered_set<std::string> &hidden_names)
+{
+	if (name[0] != '.') return !hidden_names.empty() && hidden_names.count(name) > 0;
+	if (!options->file_filter.dot_prefix_hidden_files) return true;
+	return strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
+}
+
+/** @brief Names hidden by a .hidden file, or none if the options do not require them */
+std::unordered_set<std::string> hidden_names_for_scan(const gchar *dir)
+{
+	if (options->file_filter.show_hidden_files || options->file_filter.dot_prefix_hidden_files) return {};
+	return hidden_names_read(dir);
 }
 
 } // namespace
@@ -116,10 +154,6 @@ GList *FileData::FileList::filter_out_sidecars(GList *flist)
  */
 gboolean FileData::FileList::is_hidden_file(const gchar *filepath)
 {
-	GFile *file;
-	GFileInfo *info;
-	gboolean res = FALSE;
-
 	if (filepath == nullptr)
 		{
 		return FALSE;
@@ -143,19 +177,11 @@ gboolean FileData::FileList::is_hidden_file(const gchar *filepath)
 		return TRUE;
 		}
 
-	file = g_file_new_for_path(filepath);
-	info = g_file_query_info(file, G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN, G_FILE_QUERY_INFO_NONE, nullptr, nullptr);
+	g_autofree gchar *base = g_path_get_basename(filepath);
+	if (base[0] == '.') return TRUE;
 
-	if (info)
-		{
-		res = g_file_info_get_is_hidden(info);
-
-		g_object_unref(info);
-		}
-
-	g_object_unref(file);
-
-	return res;
+	g_autofree gchar *dir = g_path_get_dirname(filepath);
+	return hidden_names_read(dir).count(base) > 0;
 }
 
 gboolean FileData::FileList::read_list_real(const gchar *dir_path, GList **files, GList **dirs, gboolean follow_symlinks)
@@ -198,15 +224,17 @@ gboolean FileData::FileList::read_list_real(const gchar *dir_path, GList **files
 	else
 		stat_func = lstat;
 
+	const auto hidden_names = hidden_names_for_scan(pathl);
 	while ((dir = readdir(dp)) != nullptr)
 		{
 		const gchar *name = dir->d_name;
-		g_autofree gchar *filepath = g_build_filename(pathl, name, NULL);
 
-		if (!options->file_filter.show_hidden_files && is_hidden_file(filepath))
+		if (!options->file_filter.show_hidden_files && is_hidden_name(name, hidden_names))
 			{
 			continue;
 			}
+
+		g_autofree gchar *filepath = g_build_filename(pathl, name, NULL);
 
 		struct stat ent_sbuf;
 		if (stat_func(filepath, &ent_sbuf) >= 0)

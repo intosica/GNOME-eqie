@@ -19,7 +19,7 @@ const gchar *color_label_read(FileData *fd);
 gboolean color_label_assign(FileData *fd, int index);
 GList *color_label_filter(GList *files, guint mask);
 void color_label_widget_update(GtkWidget *label, FileData *fd);
-void color_label_refresh_visible(ViewFile *vf);
+bool color_label_refresh_visible(ViewFile *vf);
 void color_label_cell_data(GtkTreeViewColumn *, GtkCellRenderer *renderer, GtkTreeModel *model, GtkTreeIter *iter, gpointer column);
 
 #endif

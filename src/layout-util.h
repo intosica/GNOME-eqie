@@ -32,6 +32,7 @@
 
 enum ToolbarType : gint;
 
+class FileData;
 struct LayoutWindow;
 struct RcString;
 
@@ -56,6 +57,8 @@ void layout_recent_add_path(const gchar *path);
 void layout_menu_new_window_update(LayoutWindow *lw);
 
 void layout_copy_path_update_all();
+
+void open_with_dialog_show(FileData *fd, GtkWidget *parent);
 
 void layout_editors_reload_start();
 void layout_editors_reload_finish();

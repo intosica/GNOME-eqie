@@ -98,7 +98,7 @@ struct ImageLoader
 	/*< private >*/
 	GdkPixbuf *pixbuf;
 	FileData *fd;
-	gchar *path;
+	gchar *source_path; /**< Path to read in the loader thread, in the file system encoding, or nullptr. */
 
 	gsize bytes_read;
 	gsize bytes_total;

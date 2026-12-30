@@ -27,6 +27,8 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -217,6 +219,20 @@ static void editor_description_free(EditorDescription *editor)
 	g_free(editor);
 }
 
+/** @brief Content type registered for an extension, looked up once per extension */
+static const gchar *content_type_for_extension(const gchar *ext)
+{
+	static std::unordered_map<std::string, std::string> content_types;
+
+	const auto found = content_types.find(ext);
+	if (found != content_types.end()) return found->second.c_str();
+
+	g_autofree gchar *filename = g_strconcat("file", ext, nullptr);
+	g_autofree gchar *content_type = g_content_type_guess(filename, nullptr, 0, nullptr);
+	if (!content_type || g_content_type_is_unknown(content_type)) return content_types.emplace(ext, "").first->second.c_str();
+	return content_types.emplace(ext, content_type).first->second.c_str();
+}
+
 static GList *editor_mime_types_to_extensions(gchar **mime_types)
 {
 	GList *list = nullptr;
@@ -229,9 +245,8 @@ static GList *editor_mime_types_to_extensions(gchar **mime_types)
 		for (GList *extension = extensions; extension; extension = extension->next)
 			{
 			const auto *ext = static_cast<const gchar *>(extension->data);
-			g_autofree gchar *filename = g_strconcat("file", ext, nullptr);
-			g_autofree gchar *content_type = g_content_type_guess(filename, nullptr, 0, nullptr);
-			if (!content_type || g_content_type_is_unknown(content_type)) continue;
+			const gchar *content_type = content_type_for_extension(ext);
+			if (!*content_type) continue;
 
 			for (gchar **mime_type = mime_types; *mime_type; ++mime_type)
 				{
@@ -547,17 +562,21 @@ EditorsList editor_list_get()
 	EditorsList editors_list;
 	g_hash_table_foreach(editors, editor_list_add_cb, &editors_list);
 
-	static const auto editor_sort = [](const EditorDescription *a, const EditorDescription *b)
+	/* build the sort keys once rather than for each comparison */
+	std::unordered_map<const EditorDescription *, std::string> sort_keys;
+	for (const auto *editor : editors_list)
+		{
+		g_autofree gchar *caseless_name = g_utf8_casefold(editor->name ? editor->name : "", -1);
+		g_autofree gchar *collate_key = g_utf8_collate_key_for_filename(caseless_name, -1);
+		sort_keys.emplace(editor, collate_key);
+		}
+
+	const auto editor_sort = [&sort_keys](const EditorDescription *a, const EditorDescription *b)
 	{
-		gint ret = strcmp(a->menu_path, b->menu_path);
+		const gint ret = strcmp(a->menu_path, b->menu_path);
 		if (ret != 0) return ret < 0;
 
-		g_autofree gchar *caseless_name_a = g_utf8_casefold(a->name, -1);
-		g_autofree gchar *caseless_name_b = g_utf8_casefold(b->name, -1);
-		g_autofree gchar *collate_key_a = g_utf8_collate_key_for_filename(caseless_name_a, -1);
-		g_autofree gchar *collate_key_b = g_utf8_collate_key_for_filename(caseless_name_b, -1);
-
-		return g_strcmp0(collate_key_a, collate_key_b) < 0;
+		return sort_keys.at(a) < sort_keys.at(b);
 	};
 	std::sort(editors_list.begin(), editors_list.end(), editor_sort);
 
@@ -1403,6 +1422,25 @@ gboolean editor_is_filter(const gchar *key)
 	if (!editor) return TRUE;
 
 	return !!(editor->flags & EDITOR_DEST);
+}
+
+/**
+ * @brief Whether a plugin only asks this application for the "Open with" dialog
+ *
+ * It can be shown directly then. Starting a second process that asks this one to
+ * show it takes much longer.
+ */
+bool editor_is_open_with(const gchar *key)
+{
+	const EditorDescription *editor = get_editor_by_command(key);
+	if (!editor || !editor->exec) return false;
+
+	g_auto(GStrv) argv = nullptr;
+	if (!g_shell_parse_argv(editor->exec, nullptr, &argv, nullptr) || !argv[1]) return false;
+
+	g_autofree gchar *program = g_path_get_basename(argv[0]);
+	return strcmp(program, "gnome-eqie") == 0 &&
+	       (strcmp(argv[1], "--action=open-with") == 0 || strcmp(argv[1], "--action=OpenWith") == 0); // NOTRANSLATE: Command line options.
 }
 
 gboolean editor_no_param(const gchar *key)

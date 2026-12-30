@@ -25,6 +25,7 @@
 #include "filedata.h"
 #include "filefilter.h"
 #include "history-list.h"
+#include "intl.h"
 #include "layout-image.h"
 #include "layout-util.h"
 #include "layout.h"
@@ -280,6 +281,72 @@ TEST(FileList, AdditiveRangesPreserveOtherBlocksInBothViews)
 		g_free(vf.info);
 		g_rmdir(directory);
 		}
+}
+#ifndef SHOW_ALL_DEPRECATED_WARNINGS
+G_GNUC_END_IGNORE_DEPRECATIONS
+#endif
+
+// Retained GtkTreeView APIs pending migration to GTK list models.
+#ifndef SHOW_ALL_DEPRECATED_WARNINGS
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+#endif
+TEST(FileList, RowsHaveAUniformHeightAndColumnsFitTheirText)
+{
+	if (!g_getenv("DISPLAY") && !g_getenv("WAYLAND_DISPLAY")) GTEST_SKIP() << "Requires a display";
+	if (!gtk_init_check() || !gdk_display_get_default()) GTEST_SKIP() << "Requires a display";
+	if (!options) options = conf_options_new();
+	const auto saved = options->file_filter;
+	options->file_filter.disable = TRUE;
+
+	ViewFile vf{};
+	vflist_new(&vf);
+	g_autoptr(GtkWidget) filter = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	g_object_ref_sink(filter);
+	gtk_widget_set_visible(filter, FALSE);
+	vf.file_filter.control = filter;
+
+	g_autofree gchar *directory = g_dir_make_tmp("geeqie-uniform-XXXXXX", nullptr);
+	ASSERT_NE(directory, nullptr);
+	const std::array<const gchar *, 3> names{"a.jpg", "WWWWWWWWWWWWWWWWWWWW.jpg", "\u65e5\u672c\u8a9e\u306e\u30d5\u30a1\u30a4\u30eb.jpg"};
+	for (const auto *name : names)
+		{
+		g_autofree gchar *path = g_build_filename(directory, name, nullptr);
+		ASSERT_TRUE(g_file_set_contents(path, "x", 1, nullptr));
+		}
+	FileData *dir_fd = file_data_new_dir(directory);
+	EXPECT_TRUE(vflist_set_fd(&vf, dir_fd));
+
+	// Otherwise GTK measures every row, which starves image loading in large folders.
+	EXPECT_TRUE(gtk_tree_view_get_fixed_height_mode(GTK_TREE_VIEW(vf.listview)));
+	EXPECT_TRUE(gtk_tree_view_get_fixed_height_mode(GTK_TREE_VIEW(VFLIST(&vf)->details_view)));
+
+	GtkTreeViewColumn *column = nullptr;
+	g_autoptr(GList) columns = gtk_tree_view_get_columns(GTK_TREE_VIEW(vf.listview));
+	for (GList *work = columns; work && !column; work = work->next)
+		{
+		auto *candidate = static_cast<GtkTreeViewColumn *>(work->data);
+		if (g_strcmp0(gtk_tree_view_column_get_title(candidate), _("Name")) == 0) column = candidate;
+		}
+	ASSERT_NE(column, nullptr);
+	for (const auto *name : names)
+		{
+		g_autoptr(PangoLayout) layout = gtk_widget_create_pango_layout(vf.listview, name);
+		gint width;
+		pango_layout_get_pixel_size(layout, &width, nullptr);
+		EXPECT_GE(gtk_tree_view_column_get_fixed_width(column), width) << name;
+		}
+
+	vflist_destroy_cb(&vf);
+	file_data_unref(vf.dir_fd);
+	file_data_unref(dir_fd);
+	g_free(vf.info);
+	for (const auto *name : names)
+		{
+		g_autofree gchar *path = g_build_filename(directory, name, nullptr);
+		g_remove(path);
+		}
+	g_rmdir(directory);
+	options->file_filter = saved;
 }
 #ifndef SHOW_ALL_DEPRECATED_WARNINGS
 G_GNUC_END_IGNORE_DEPRECATIONS

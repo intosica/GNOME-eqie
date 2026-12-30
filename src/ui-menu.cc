@@ -21,11 +21,17 @@
 
 #include "ui-menu.h"
 
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <unordered_set>
+
 #include <glib/gi18n.h>
 #include <pango/pango.h>
 
 #include "actions.h"
 #include "editors.h"
+#include "filedata.h"
 #include "layout-util.h"
 #include "layout.h"
 #include "main-defines.h"
@@ -421,16 +427,118 @@ void popover_setup_nonmodal(GtkWidget *popover, GtkWidget *root)
 		}), popover, G_CONNECT_DEFAULT);
 }
 
-/** Scrolling outside an open menu closes it, so the wheel reaches the view below again. */
-static gboolean popover_scroll_cb(GtkEventControllerScroll *controller, gdouble, gdouble, gpointer)
+static GtkWidget *popover_find_scrolled_window(GtkWidget *widget)
 {
+	for (auto *child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child))
+		{
+		if (GTK_IS_SCROLLED_WINDOW(child)) return child;
+		if (GTK_IS_POPOVER(child)) continue;
+		if (auto *found = popover_find_scrolled_window(child)) return found;
+		}
+	return nullptr;
+}
+
+static void popover_scroll_by(GtkWidget *popover, GtkEventControllerScroll *controller, gdouble dy)
+{
+	auto *scrolled = popover_find_scrolled_window(popover);
+	if (!scrolled) return;
+
+	auto *adjustment = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(scrolled));
+	/* the same distance as GtkScrolledWindow for each wheel step */
+	const gdouble step = gtk_event_controller_scroll_get_unit(controller) == GDK_SCROLL_UNIT_WHEEL ?
+	                     std::pow(gtk_adjustment_get_page_size(adjustment), 2.0 / 3.0) : 1.0;
+	gtk_adjustment_set_value(adjustment, gtk_adjustment_get_value(adjustment) + (dy * step));
+}
+
+/** @brief Distance in pixels from a position in the window to a popover, both on the surface of the window */
+static gdouble popover_distance(GtkWidget *popover, gdouble x, gdouble y)
+{
+	auto *surface = gtk_native_get_surface(GTK_NATIVE(popover));
+	if (!GDK_IS_POPUP(surface)) return G_MAXDOUBLE;
+
+	const gdouble width = gdk_surface_get_width(surface);
+	const gdouble height = gdk_surface_get_height(surface);
+	for (auto *popup = surface; GDK_IS_POPUP(popup); popup = gdk_popup_get_parent(GDK_POPUP(popup)))
+		{
+		x -= gdk_popup_get_position_x(GDK_POPUP(popup));
+		y -= gdk_popup_get_position_y(GDK_POPUP(popup));
+		}
+	return std::hypot(x - std::clamp(x, 0.0, width), y - std::clamp(y, 0.0, height));
+}
+
+/** @brief Drop the rest of a scroll movement that closed a menu, so that it does not change the image below */
+static void popover_ignore_scroll_rest(GtkWidget *root)
+{
+	constexpr gint64 PAUSE = 200 * G_TIME_SPAN_MILLISECOND;
+	static gint64 ignore_until = 0;
+
+	ignore_until = g_get_monotonic_time() + PAUSE;
+	if (!root || g_object_get_data(G_OBJECT(root), "menu-scroll-rest")) return;
+
+	auto *scroll = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
+	gtk_event_controller_set_propagation_phase(scroll, GTK_PHASE_CAPTURE);
+	g_signal_connect(scroll, "scroll", G_CALLBACK(+[](GtkEventControllerScroll *, gdouble, gdouble, gpointer) -> gboolean
+		{
+		const gint64 now = g_get_monotonic_time();
+		if (now >= ignore_until) return FALSE;
+		ignore_until = now + PAUSE;
+		return TRUE;
+		}), nullptr);
+	gtk_widget_add_controller(root, scroll);
+	g_object_set_data(G_OBJECT(root), "menu-scroll-rest", scroll);
+}
+
+/**
+ * @brief Handle scrolling while a menu is open
+ *
+ * The innermost menu receives all events. Scroll the menu below or right next to
+ * the pointer: a context menu opens beside the pointer, not under it. Scrolling
+ * elsewhere closes the menus, so that the wheel works on the view again.
+ */
+static gboolean popover_scroll_cb(GtkEventControllerScroll *controller, gdouble, gdouble dy, gpointer)
+{
+	constexpr gdouble NEAR_MENU = 48.0;
 	auto *popover = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller));
 	auto *event = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(controller));
-	if (!event || gdk_event_get_surface(event) == gtk_native_get_surface(GTK_NATIVE(popover))) return FALSE;
+	if (!event) return FALSE;
+
+	auto *event_surface = gdk_event_get_surface(event);
+	if (event_surface == gtk_native_get_surface(GTK_NATIVE(popover))) return FALSE;
+
+	auto *root = GTK_WIDGET(gtk_widget_get_root(popover));
+	gdouble x;
+	gdouble y;
+	/* Scroll events have no position. X11 can only query the logical pointer, which
+	 * need not be the device of the event. */
+	auto *seat = gdk_display_get_default_seat(gdk_event_get_display(event));
+	auto *pointer = seat ? gdk_seat_get_pointer(seat) : nullptr;
+	const bool on_window = root && pointer && event_surface == gtk_native_get_surface(GTK_NATIVE(root)) &&
+	                       gdk_surface_get_device_position(event_surface, pointer, &x, &y, nullptr);
+
+	GtkWidget *nearest = nullptr;
+	gdouble nearest_distance = NEAR_MENU;
+	for (auto *widget = popover; widget; widget = gtk_widget_get_parent(widget))
+		{
+		if (!GTK_IS_POPOVER(widget)) continue;
+		const gdouble distance = event_surface == gtk_native_get_surface(GTK_NATIVE(widget)) ? 0.0 :
+		                         on_window ? popover_distance(widget, x, y) : G_MAXDOUBLE;
+		if (distance < nearest_distance)
+			{
+			nearest = widget;
+			nearest_distance = distance;
+			}
+		}
+
+	if (nearest)
+		{
+		popover_scroll_by(nearest, controller, dy);
+		return TRUE;
+		}
 
 	/* close submenus and the menus they belong to */
 	for (auto *widget = popover; widget; widget = gtk_widget_get_parent(widget))
 		if (GTK_IS_POPOVER(widget)) gtk_popover_popdown(GTK_POPOVER(widget));
+	popover_ignore_scroll_rest(root);
 	return TRUE;
 }
 
@@ -792,9 +900,20 @@ void plugins_menu_populate(GMenu *plugins_menu, const char *action, GList *fd_li
 {
 	EditorsList editors_list = editor_list_get();
 
+	/* Plugins accept files by extension. With a large selection, checking each
+	 * plugin against every file would delay the menu. */
+	g_autoptr(GList) sample_list = nullptr;
+	std::unordered_set<std::string> extensions;
+	for (GList *work = fd_list; work; work = work->next)
+		{
+		const auto *fd = static_cast<const FileData *>(work->data);
+		if (extensions.insert(fd->extension ? fd->extension : "").second) sample_list = g_list_prepend(sample_list, work->data);
+		}
+	sample_list = g_list_reverse(sample_list);
+
 	for (EditorDescription *ed : editors_list)
 		{
-		if (fd_list && editor_errors(editor_command_parse(ed, fd_list, FALSE, nullptr)))
+		if (sample_list && editor_errors(editor_command_parse(ed, sample_list, FALSE, nullptr)))
 			{
 			continue;
 			}

@@ -174,7 +174,7 @@ gboolean viewport_idle(gpointer data)
 {
 	auto *vf = static_cast<ViewFile *>(data);
 	vf->thumbnails->idle_id = 0;
-	color_label_refresh_visible(vf);
+	const bool labels_done = color_label_refresh_visible(vf);
 	if (vf->thumbnails->model_dirty)
 		{
 		vf_thumb_update(vf);
@@ -183,6 +183,7 @@ gboolean viewport_idle(gpointer data)
 	update_range(vf);
 	trim();
 	vf_thumb_continue(vf);
+	if (!labels_done) vf_thumbnail_schedule(vf);
 	return G_SOURCE_REMOVE;
 }
 

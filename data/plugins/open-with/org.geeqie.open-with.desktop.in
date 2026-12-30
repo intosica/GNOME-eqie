@@ -4,7 +4,7 @@ Type=Application
 Name=Open With
 Comment=Call the gtk application chooser dialog
 
-Exec=gnome-eqie --action=OpenWith %f
+Exec=gnome-eqie --action=open-with %f
 
 # Desktop files that are usable only in Geeqie should be marked like this:
 Categories=X-Geeqie;Graphics;
