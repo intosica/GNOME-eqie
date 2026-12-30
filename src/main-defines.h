@@ -27,7 +27,7 @@
 #define GQ_APPNAME "GNOME-eqie"
 #define GQ_APPNAME_LC "gnome-eqie"
 #define GQ_APP_ID "io.github.intosica.GnomeEqie"
-#define GQ_WEBSITE "https://www.geeqie.org/"
+#define GQ_WEBSITE "https://github.com/intosica/GNOME-eqie"
 #define GQ_EMAIL_ADDRESS "geeqie@freelists.org"
 
 #define GQ_RC_DIR		"." GQ_APPNAME_LC

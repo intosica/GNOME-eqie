@@ -18,12 +18,12 @@
   <launchable type="desktop-id">io.github.intosica.GnomeEqie.desktop</launchable>
   <screenshots>
     <screenshot type="default">
-      <caption>Folders, files, image and GPS map panes</caption>
-      <image>https://raw.githubusercontent.com/BestImageViewer/geeqie-test-images/main/screenshots/Screenshot_2017-08-13_12-02-32_rescaled.png</image>
+      <caption>Folders, files and image panes</caption>
+      <image>https://raw.githubusercontent.com/intosica/GNOME-eqie/gnome-eqie/doc/screenshots/main.png</image>
     </screenshot>
     <screenshot>
-      <caption>Image search window</caption>
-      <image>https://raw.githubusercontent.com/BestImageViewer/geeqie-test-images/main/screenshots/Screenshot_2017-08-13_12-29-44_rescaled.png</image>
+      <caption>Move to a recent folder</caption>
+      <image>https://raw.githubusercontent.com/intosica/GNOME-eqie/gnome-eqie/doc/screenshots/move-to.png</image>
     </screenshot>
   </screenshots>
   <releases>
@@ -53,9 +53,9 @@
     <mime-type>image/gif</mime-type>
     <mime-type>image/tiff</mime-type>
   </provides>
-  <url type="homepage">https://www.geeqie.org</url>
-  <url type="bugtracker">https://github.com/BestImageViewer/geeqie/issues</url>
-  <url type="vcs-browser">https://github.com/BestImageViewer/geeqie</url>
+  <url type="homepage">https://github.com/intosica/GNOME-eqie</url>
+  <url type="bugtracker">https://github.com/intosica/GNOME-eqie/issues</url>
+  <url type="vcs-browser">https://github.com/intosica/GNOME-eqie</url>
   <update_contact>geeqie@freelists.org</update_contact>
   <translation type="gettext">geeqie</translation>
 </component>

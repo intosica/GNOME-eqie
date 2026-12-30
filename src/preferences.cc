@@ -4325,8 +4325,7 @@ void show_about_window(LayoutWindow *lw)
 	g_auto(GStrv) authors = g_strsplit(static_cast<const gchar *>(g_bytes_get_data(authors_bytes, nullptr)), "\n", -1);
 	const auto *translators = static_cast<const gchar *>(g_bytes_get_data(translators_bytes, nullptr));
 
-	g_autofree gchar *comments = g_strconcat(_("Project created by John Ellis\nGQview 1998\nGeeqie 2007\n\n\nDevelopment and bug reports:\n"),
-	                                         GQ_EMAIL_ADDRESS, _("\nhttps://github.com/BestImageViewer/geeqie/issues"), NULL);
+	const gchar *comments = _("A GNOME fork of Geeqie.\n\nProject created by John Ellis\nGQview 1998\nGeeqie 2007");
 
 	const gchar *artists[2] = {
 	    "Néstor Díaz Valencia <nestor@estudionexos.com>",
@@ -4340,6 +4339,7 @@ void show_about_window(LayoutWindow *lw)
 	adw_about_dialog_set_application_icon(about, PIXBUF_INLINE_ICON);
 	adw_about_dialog_set_version(about, VERSION);
 	adw_about_dialog_set_website(about, GQ_WEBSITE);
+	adw_about_dialog_set_issue_url(about, "https://github.com/intosica/GNOME-eqie/issues");
 	adw_about_dialog_set_comments(about, comments);
 	adw_about_dialog_set_developers(about, const_cast<const gchar **>(authors));
 	adw_about_dialog_set_artists(about, artists);
