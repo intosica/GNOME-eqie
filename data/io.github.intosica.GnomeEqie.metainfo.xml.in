@@ -7,13 +7,13 @@
   <name>GNOME-eqie</name>
   <summary>A lightweight image viewer</summary>
   <description>
-  <p>Geeqie is a lightweight image viewer and image manager for Linux and other Unix-like systems.</p>
+  <p>GNOME-eqie is a lightweight image viewer and image manager, based on Geeqie and restyled for GNOME with GTK 4 and libadwaita.</p>
   <p>It supports fast navigation using thumbnails, multiple windows, and full-screen viewing. Images can be copied, moved, renamed, and deleted directly from the interface.</p>
-  <p>Geeqie provides tools for managing large image collections, including keyword tagging, powerful search features, and a duplicate image finder. Metadata such as EXIF information can be displayed as overlays on images.</p>
+  <p>It provides tools for managing large image collections, including keyword tagging, powerful search features, and a duplicate image finder. Metadata such as EXIF information can be displayed as overlays on images.</p>
   <p>Additional features include slideshow presentations and remote control via command-line scripts. Images are accessed directly from the filesystem without the need for import.</p>
   </description>
-  <developer id="org.geeqie">
-    <name>Geeqie developers</name>
+  <developer id="io.github.intosica">
+    <name>Intosica</name>
   </developer>
   <launchable type="desktop-id">io.github.intosica.GnomeEqie.desktop</launchable>
   <screenshots>
@@ -27,11 +27,11 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="3.6" date="2026-12-09" />
-    <release version="3.5" date="2026-12-07" />
-    <release version="3.4" date="2026-11-01" />
-    <release version="3.3" date="2026-10-04" />
-    <release version="3.2" date="2026-09-20" />
+    <release version="1.0" date="2026-12-30">
+      <description>
+        <p>First GNOME-eqie release, based on Geeqie 3.6: libadwaita interface, Move to history, Ctrl+M to move, and crash and shortcut fixes.</p>
+      </description>
+    </release>
   </releases>
   <categories>
     <category>Graphics</category>
@@ -56,6 +56,5 @@
   <url type="homepage">https://github.com/intosica/GNOME-eqie</url>
   <url type="bugtracker">https://github.com/intosica/GNOME-eqie/issues</url>
   <url type="vcs-browser">https://github.com/intosica/GNOME-eqie</url>
-  <update_contact>geeqie@freelists.org</update_contact>
   <translation type="gettext">geeqie</translation>
 </component>

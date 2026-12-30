@@ -1,14 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.0 - 2026-12-30
 
-First GNOME-eqie changes, on top of Geeqie 3.6.
+First GNOME-eqie release, based on Geeqie 3.6.
 
 ### Added
 - **Move to** submenu with recent destinations and **Clear history**.
 - Move and Copy dialogs have an editable destination path, the last 15 folders and a clear button.
 - Toolbar button style: icons, text, or icons and text.
 - "Preferences saved" toast.
+- Flatpak manifest and bundle.
 - `run.sh` launcher, which also registers the app and its icon for the current user and `tools/screenshots.py`.
 
 ### Changed
@@ -17,6 +18,9 @@ First GNOME-eqie changes, on top of Geeqie 3.6.
 - File actions come first in context menus; clipboard items are grouped.
 - The status bar progress bar shows only while busy.
 - Adding a shortcut uses the system folder chooser and names it after the folder.
+- Ctrl+M moves files (was Ctrl+Shift+M).
+- Scrolling outside an open menu closes it, so the wheel works on the view again.
+- Long file names in the title no longer push toolbar buttons out of view.
 - Renamed to GNOME-eqie with separate settings; bundled plugins control `gnome-eqie`.
 - Minimum GTK lowered to 4.14.
 
@@ -24,3 +28,4 @@ First GNOME-eqie changes, on top of Geeqie 3.6.
 - Pane separators no longer cover folder icons.
 - Crash when the pointer rested on the folder path box (inherited from Geeqie).
 - Shortcuts such as Ctrl+Q and Ctrl+F work while a text box has focus.
+- GTK critical warning when renaming a file in the list.

@@ -6,9 +6,11 @@ A fork of the [Geeqie](https://github.com/BestImageViewer/geeqie) image viewer a
 
 ![Main window](doc/screenshots/main.png)
 
-| Move to a recent folder | Dark style with thumbnails |
+| Move to a recent folder | Move dialog with folder history |
 |---|---|
-| ![Move to menu](doc/screenshots/move-to.png) | ![Dark style](doc/screenshots/dark.png) |
+| ![Move to menu](doc/screenshots/move-to.png) | ![Move dialog](doc/screenshots/move-dialog.png) |
+
+![Dark style with thumbnails](doc/screenshots/dark.png)
 
 *Screenshots use generated pictures and folders.*
 
@@ -17,9 +19,22 @@ A fork of the [Geeqie](https://github.com/BestImageViewer/geeqie) image viewer a
 - Header bar toolbar with symbolic icons, shown as icons, text or both.
 - Follows the system light or dark style.
 - **Move to** menu that remembers recent destinations.
+- Move and Copy dialogs with an editable destination, the last 15 folders and a clear button, as in XnView MP.
+- Ctrl+M moves files; shortcuts keep working while a text box has focus.
 - Shorter context menus and a quieter status bar.
 - GNOME-style Preferences and About windows.
 - Installs beside Geeqie, with its own settings.
+
+## Install
+
+Download `GNOME-eqie.flatpak` from the [latest release](https://github.com/intosica/GNOME-eqie/releases/latest), then:
+
+```sh
+flatpak install --user GNOME-eqie.flatpak
+flatpak run io.github.intosica.GnomeEqie
+```
+
+The bundle uses the GNOME 50 runtime from Flathub, which `flatpak install` fetches if needed.
 
 ## Build and run
 
@@ -33,7 +48,7 @@ cd GNOME-eqie
 
 To install: `meson setup build && sudo ninja -C build install`.
 
-A Flatpak manifest is included. To build and install it:
+To build and install the Flatpak yourself:
 
 ```sh
 flatpak-builder --user --install --force-clean build-flatpak io.github.intosica.GnomeEqie.yml

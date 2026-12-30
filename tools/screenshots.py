@@ -75,6 +75,8 @@ def capture():
     shots = {
         "main": ("", []),
         "move-to": ("", [("mousemove", 200, 447), ("click", 3), ("mousemove", 160, 528)]),
+        "move-dialog": ("", [("mousemove", 200, 447), ("click", 1), ("key", "ctrl+m"), ("sleep", 2),
+                                  ("mousemove", 975, 583), ("mousedown", 1), ("mouseup", 1)]),
         "dark": ("prefer-dark", [("mousemove", 28, 28), ("click", 1), ("mousemove", 800, 300)]),
     }
     for name, (scheme, actions) in shots.items():
@@ -89,6 +91,12 @@ def capture():
                 xdo(*action)
             time.sleep(3)
             subprocess.run(["scrot", "-o", OUT / f"{name}.png"], check=True)
+            if name == "move-dialog":
+                # The file chooser sidebar lists this computer's drives and bookmarks: blank them
+                # out, keep only the dialog and its history popover (no compositor: black corners)
+                subprocess.run(["mogrify", "-fill", "srgb(235,235,235)", "-draw", "rectangle 12,165 140,518",
+                                "-fill", "srgb(250,250,250)", "-opaque", "black",
+                                "-crop", "1150x652+0+0", "+repage", OUT / f"{name}.png"], check=True)
         finally:
             app.kill()
             app.wait()
