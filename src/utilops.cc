@@ -1497,11 +1497,11 @@ static void file_util_dest_folder_selected(GFile *file, gpointer data, gboolean 
 			if (parent)
 				{
 				g_autofree gchar *dirname = g_file_get_path(parent);
-				history_list_add_to_key("move_copy", dirname, 15);
+				history_list_add_to_key("move_copy", dirname, options->move_history_maxsize);
 				}
 			else
 				{
-				history_list_add_to_key("move_copy", path, 15);
+				history_list_add_to_key("move_copy", path, options->move_history_maxsize);
 				}
 			}
 
@@ -3162,7 +3162,7 @@ static gboolean file_util_transfer_folder(GList *list, const gchar *dest_path, G
  */
 void file_util_move_simple(GList *list, const gchar *dest_path, GtkWidget *parent)
 {
-	if (dest_path && isdir(dest_path)) history_list_add_to_key("move_copy", dest_path, 15);
+	if (dest_path && isdir(dest_path)) history_list_add_to_key("move_copy", dest_path, options->move_history_maxsize);
 
 	if (file_util_transfer_folder(list, dest_path, parent, TRUE)) return;
 	file_util_move_full(nullptr, list, dest_path, parent, UtilityPhase::ENTERING);

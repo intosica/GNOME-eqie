@@ -438,6 +438,7 @@ static void write_global_attributes(const ConfOptions *options, RcString &rc)
 	WRITE_NL(); WRITE_CHAR(*options, image_click_command_standalone);
 	WRITE_NL(); WRITE_CHAR(*options, image_l_click_video_editor);
 	WRITE_NL(); WRITE_INT(*options, open_recent_list_maxsize);
+	WRITE_NL(); WRITE_INT(*options, move_history_maxsize);
 	WRITE_NL(); WRITE_INT(*options, recent_collections_list_maxsize);
 	WRITE_NL(); WRITE_INT(*options, recent_folder_image_list_maxsize);
 	WRITE_NL(); WRITE_INT(*options, dnd_icon_size);
@@ -447,6 +448,7 @@ static void write_global_attributes(const ConfOptions *options, RcString &rc)
 	WRITE_NL(); WRITE_UINT(*options, rectangle_draw_aspect_ratio);
 	WRITE_NL(); WRITE_BOOL(*options, rectangle_draw_portrait);
 
+	WRITE_NL(); WRITE_BOOL(*options, restore_last_session);
 	WRITE_NL(); WRITE_BOOL(*options, save_window_positions);
 	WRITE_NL(); WRITE_BOOL(*options, sidebars_with_tools);
 	WRITE_NL(); WRITE_BOOL(*options, save_window_workspace);
@@ -955,6 +957,7 @@ static gboolean load_global_params(const gchar **attribute_names, const gchar **
 		if (READ_CHAR(*options, image_l_click_video_editor)) continue;
 
 		if (READ_INT(*options, open_recent_list_maxsize)) continue;
+		if (READ_INT(*options, move_history_maxsize)) continue;
 		if (READ_INT_CLAMP(*options, recent_collections_list_maxsize, 1, 1000)) continue;
 		if (READ_INT(*options, recent_folder_image_list_maxsize)) continue;
 		if (READ_INT(*options, dnd_icon_size)) continue;
@@ -964,6 +967,7 @@ static gboolean load_global_params(const gchar **attribute_names, const gchar **
 		if (READ_UINT_ENUM(*options, rectangle_draw_aspect_ratio)) continue;
 		if (READ_BOOL(*options, rectangle_draw_portrait)) continue;
 
+		if (READ_BOOL(*options, restore_last_session)) continue;
 		if (READ_BOOL(*options, save_window_positions)) continue;
 		if (READ_BOOL(*options, sidebars_with_tools)) continue;
 		if (g_ascii_strcasecmp(option, "use_saved_window_positions_for_new_windows") == 0) continue; // NOTRANSLATE: Ignore obsolete configuration key for compatibility.

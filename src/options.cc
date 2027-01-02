@@ -86,6 +86,7 @@ ConfOptions *conf_options_new()
 	options->file_filter.show_parent_directory = TRUE;
 	options->file_filter.disable_file_extension_checks = FALSE;
 
+	options->restore_last_session = TRUE;
 	options->save_window_positions = TRUE;
 	options->sidebars_with_tools = FALSE;
 	options->save_window_workspace = FALSE;
@@ -178,6 +179,7 @@ ConfOptions *conf_options_new()
 	options->image_l_click_video = TRUE;
 	options->image_l_click_video_editor = g_strdup("");
 	options->open_recent_list_maxsize = 10;
+	options->move_history_maxsize = 50;
 	options->recent_collections_list_maxsize = 100;
 	options->recent_folder_image_list_maxsize = 10;
 	options->place_dialogs_under_mouse = FALSE;

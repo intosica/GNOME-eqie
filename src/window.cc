@@ -40,6 +40,11 @@
 #include "ui-misc.h"
 #include "ui-utildlg.h"
 
+#if defined(GDK_WINDOWING_X11) && HAVE_X11
+#include <X11/Xlib.h>
+#include <gdk/x11/gdkx.h>
+#endif
+
 GtkWidget *window_new(const gchar *role, const gchar *icon, const gchar *subtitle)
 {
 	GApplication *app = g_application_get_default();
@@ -76,6 +81,46 @@ GtkWidget *window_new(const gchar *role, const gchar *icon, const gchar *subtitl
 const char *window_get_diagnostic_type(GtkWidget *window)
 {
 	return static_cast<const char *>(g_object_get_data(G_OBJECT(window), "diagnostic-window-type")); // NOTRANSLATE: Object data key.
+}
+
+#if defined(GDK_WINDOWING_X11) && HAVE_X11
+static void window_center_layout_cb(GdkSurface *surface, gint width, gint height, gpointer data)
+{
+	g_signal_handlers_disconnect_by_func(surface, reinterpret_cast<gpointer>(window_center_layout_cb), data);
+
+	GtkWindow *parent = gtk_window_get_transient_for(GTK_WINDOW(data));
+	GdkSurface *parent_surface = parent ? gtk_native_get_surface(GTK_NATIVE(parent)) : nullptr;
+	if (!parent_surface) return;
+
+	Display *display = gdk_x11_display_get_xdisplay(gdk_surface_get_display(surface));
+	XWindowAttributes over;
+	gint x;
+	gint y;
+	Window child;
+	if (XGetWindowAttributes(display, gdk_x11_surface_get_xid(parent_surface), &over) &&
+	    XTranslateCoordinates(display, gdk_x11_surface_get_xid(parent_surface), over.root, 0, 0, &x, &y, &child))
+		{
+		const gint scale = gdk_surface_get_scale_factor(surface);
+		XMoveWindow(display, gdk_x11_surface_get_xid(surface),
+		            x + ((over.width - (width * scale)) / 2), y + ((over.height - (height * scale)) / 2));
+		}
+}
+
+static void window_center_map_cb(GtkWidget *window, gpointer)
+{
+	GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+	if (surface && GDK_IS_X11_SURFACE(surface))
+		{
+		g_signal_connect(surface, "layout", G_CALLBACK(window_center_layout_cb), window);
+		}
+}
+#endif
+
+void window_center_on_parent([[maybe_unused]] GtkWidget *window)
+{
+#if defined(GDK_WINDOWING_X11) && HAVE_X11
+	g_signal_connect(window, "map", G_CALLBACK(window_center_map_cb), nullptr);
+#endif
 }
 
 static gboolean window_escape_key_cb(GtkEventControllerKey *, guint keyval, guint, GdkModifierType state, gpointer data)

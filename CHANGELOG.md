@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3 - 2027-01-02
+
+### Changed
+- Move and copy: the recent folder list is more compact, scrolls, and keeps 50 folders instead of 15. The size is a setting in Preferences.
+- Preferences → Keyboard is redesigned: click a shortcut and press the new keys, with no accelerator syntax to type. It warns when the keys are already in use, names the window each command belongs to, shows readable key names, lists main window commands first, and can be searched by shortcut. It replaces the "Keystroke converter".
+- The Move, Copy and folder dialogs open faster: on X11 they appear without the window animation.
+- The Flatpak uses GTK's OpenGL renderer, which opens new windows sooner.
+- Dragging the image with the left button drags the file to other apps when the whole image fits in the view. A zoomed-in image still pans, and the middle button always drags the file.
+- New setting Preferences → Windows → **Save session on exit** (on by default): the last folder and image reopen at the next start. The session is also saved at logout or when the app is terminated.
+
+### Fixed
+- **Copy Image**: pasting a large image no longer fails in some apps, such as DesignCraft.
+- Flatpak: Plugins menu entries for apps installed on the system, such as Image Viewer, are shown and open. The Flatpak now needs permission to run programs on the host.
+- On X11, confirmation and warning boxes, such as "Move to Trash", open over their parent window instead of on another monitor.
+- Renaming files in the list no longer crashes the app after an earlier rename.
+
 ## 1.2 - 2026-12-30
 
 ### Fixed

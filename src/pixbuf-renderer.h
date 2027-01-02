@@ -411,6 +411,13 @@ void pixbuf_renderer_area_changed(PixbufRenderer *pr, GdkRectangle area);
 /* scrolling */
 
 void pixbuf_renderer_scroll(PixbufRenderer *pr, gint x, gint y);
+/**
+ * @brief Whether a drag with @a button should drag the file out instead of panning
+ *
+ * The middle button always drags the file. The primary button drags it only when the
+ * whole image fits the view, as in GNOME Image Viewer; otherwise it keeps panning.
+ */
+gboolean pixbuf_renderer_drag_starts_dnd(PixbufRenderer *pr, guint button);
 void pixbuf_renderer_scroll_to_point(PixbufRenderer *pr, gint x, gint y,
 				     gdouble x_align, gdouble y_align);
 

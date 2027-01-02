@@ -789,10 +789,7 @@ static void layout_image_pop_menu_copy_image_cb(GSimpleAction *, GVariant *, gpo
 		return;
 		}
 
-	GdkTexture *texture = pixbuf_to_texture(pixbuf);
-
-	gdk_clipboard_set_texture(clipboard, texture);
-	g_object_unref(texture);
+	pixbuf_copy_to_clipboard(clipboard, pixbuf);
 }
 
 template<gboolean safe_delete>
@@ -1053,6 +1050,7 @@ static GdkContentProvider *layout_image_dnd_prepare(GtkDragSource *source, gdoub
 {
 	auto *lw = static_cast<LayoutWindow *>(data);
 	GtkWidget *widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(source));
+	if (!pixbuf_renderer_drag_starts_dnd(PIXBUF_RENDERER(widget), gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(source)))) return nullptr;
 	FileData *fd = nullptr;
 	ImageWindow *imd = lw->image;
 
@@ -1237,7 +1235,7 @@ static void layout_image_dnd_init(LayoutWindow *lw, gint i)
 
 	GtkDragSource *drag_source = gtk_drag_source_new();
 	gtk_drag_source_set_actions(drag_source, static_cast<GdkDragAction>(GDK_ACTION_COPY | GDK_ACTION_MOVE | GDK_ACTION_LINK));
-	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(drag_source), 2);
+	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(drag_source), 0);
 	g_signal_connect(drag_source, "prepare", G_CALLBACK(layout_image_dnd_prepare), lw);
 	g_signal_connect(drag_source, "drag-end", G_CALLBACK(layout_image_dnd_end), lw);
 	gtk_widget_add_controller(imd->pr, GTK_EVENT_CONTROLLER(drag_source));

@@ -40,6 +40,7 @@
 #include <gdk/gdk.h>
 #include <gio/gio.h>
 #include <glib-object.h>
+#include <glib-unix.h>
 #include <gtk/gtk.h>
 #include <adwaita.h>
 
@@ -820,6 +821,19 @@ void startup_cb(GtkApplication *app, gpointer)
 {
 	startup_common(app, nullptr);
 	popover_close_on_outside_scroll_init();
+
+	/* Logging out or killing the process must save the session too. */
+	for (const int signo : {SIGHUP, SIGINT, SIGTERM})
+		{
+		g_unix_signal_add(signo, [](gpointer) -> gboolean { exit_program_final(); return G_SOURCE_REMOVE; }, nullptr);
+		}
+	g_object_set(app, "register-session", TRUE, nullptr); // NOTRANSLATE: Property name.
+	g_signal_connect(app, "query-end", G_CALLBACK(+[](GtkApplication *, gpointer)
+		{
+		layout_editors_reload_finish();
+		save_options(options);
+		keys_save();
+		}), nullptr);
 
 	/* This must run before the layout is loaded. The layout may contain
 	 * app level actions.

@@ -183,3 +183,11 @@ button.bookmark-item label {
 button.bookmark-item:hover {
 	background-color: alpha(currentColor, 0.08);
 }
+
+/* Move and copy dialog: recent folders */
+button.history-item {
+	font-size: smaller;
+	font-weight: normal;
+	min-height: 0;
+	padding: 2px 6px;
+}

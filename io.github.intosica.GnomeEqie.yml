@@ -9,9 +9,13 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
+  # GTK's default Vulkan renderer is slow to open each new window
+  - --env=GSK_RENDERER=gl
   # an image organizer moves, renames and trashes files anywhere the user points it
   - --filesystem=host
   - --talk-name=org.gtk.vfs.*
+  # host apps from the Plugins menu, such as Image Viewer, run through flatpak-spawn --host
+  - --talk-name=org.freedesktop.Flatpak
   - --filesystem=xdg-run/gvfsd
 modules:
   - name: exiv2

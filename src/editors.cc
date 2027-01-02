@@ -51,6 +51,35 @@
 namespace
 {
 
+constexpr const gchar *flatpak_host_root = "/run/host/";
+
+/* Inside Flatpak, desktop files under /run/host belong to host apps, which have to be found and run on the host. */
+bool editor_desktop_file_is_host(const gchar *path)
+{
+	static const bool in_flatpak = g_file_test("/.flatpak-info", G_FILE_TEST_EXISTS);
+	return in_flatpak && path && g_str_has_prefix(path, flatpak_host_root);
+}
+
+bool editor_host_program_exists(const gchar *program)
+{
+	if (g_path_is_absolute(program))
+		{
+		g_autofree gchar *path = g_build_filename(flatpak_host_root, program, NULL);
+		return g_file_test(path, G_FILE_TEST_IS_EXECUTABLE);
+		}
+
+	static const gchar *host_bin_dirs[] = {"usr/local/bin", "usr/bin", "bin", "usr/local/sbin", "usr/sbin", "var/lib/flatpak/exports/bin"};
+	for (const gchar *dir : host_bin_dirs)
+		{
+		g_autofree gchar *path = g_build_filename(flatpak_host_root, dir, program, NULL);
+		if (g_file_test(path, G_FILE_TEST_IS_EXECUTABLE)) return true;
+		}
+
+	g_autofree gchar *user_path = g_build_filename(g_get_home_dir(), ".local/bin", program, NULL);
+	g_autofree gchar *user_flatpak_path = g_build_filename(g_get_home_dir(), ".local/share/flatpak/exports/bin", program, NULL);
+	return g_file_test(user_path, G_FILE_TEST_IS_EXECUTABLE) || g_file_test(user_flatpak_path, G_FILE_TEST_IS_EXECUTABLE);
+}
+
 struct EditorData;
 
 struct EditorVerboseWindow {
@@ -479,7 +508,10 @@ std::vector<std::string> editor_get_desktop_dirs()
 	const gchar *xdg_data_dirs_env = getenv("XDG_DATA_DIRS");
 	g_autofree gchar *xdg_data_dirs = (xdg_data_dirs_env && *xdg_data_dirs_env) ? path_to_utf8(xdg_data_dirs_env) : g_strdup("/usr/share");
 
-	g_autofree gchar *all_dirs = g_strjoin(":", get_rc_dir(), gq_appdir, xdg_data_home_get(), xdg_data_dirs, NULL);
+	/* Flatpak leaves the host's applications out of XDG_DATA_DIRS. */
+	const gchar *host_data_dirs = g_file_test("/.flatpak-info", G_FILE_TEST_EXISTS) ? "/run/host/usr/local/share:/run/host/usr/share" : nullptr; // NOTRANSLATE: Directory paths.
+
+	g_autofree gchar *all_dirs = g_strjoin(":", get_rc_dir(), gq_appdir, xdg_data_home_get(), xdg_data_dirs, host_data_dirs, NULL);
 
 	g_auto(GStrv) split_dirs = g_strsplit(all_dirs, ":", 0);
 
@@ -509,8 +541,15 @@ EditorDesktopFiles editor_load_desktop_files(const std::vector<std::string> &dir
 			g_autofree gchar *try_exec = g_key_file_get_string(file.key_file.get(), DESKTOP_GROUP, "TryExec", nullptr); // NOTRANSLATE: Configuration key defined by the file format.
 			if (try_exec)
 				{
-				g_autofree gchar *executable = g_find_program_in_path(try_exec);
-				file.try_exec_available = executable != nullptr;
+				if (editor_desktop_file_is_host(file.path.c_str()))
+					{
+					file.try_exec_available = editor_host_program_exists(try_exec);
+					}
+				else
+					{
+					g_autofree gchar *executable = g_find_program_in_path(try_exec);
+					file.try_exec_available = executable != nullptr;
+					}
 				}
 			files.push_back(std::move(file));
 			}
@@ -1148,10 +1187,28 @@ static EditorFlags editor_command_one(EditorData *ed)
 
 	if (ok)
 		{
-		gchar *args[4];
+		gchar *args[9];
 		guint n = 0;
 
 		g_autofree gchar *working_directory = fd ? remove_level_from_path(fd->path) : g_strdup(ed->working_directory);
+		g_autofree gchar *host_directory = nullptr;
+		g_autofree gchar *host_destination = nullptr;
+		if (editor_desktop_file_is_host(ed->editor->file))
+			{
+			/* Needs --talk-name=org.freedesktop.Flatpak. */
+			args[n++] = const_cast<gchar *>("/usr/bin/flatpak-spawn"); // NOTRANSLATE: Program path.
+			args[n++] = const_cast<gchar *>("--host"); // NOTRANSLATE: Command option.
+			if (working_directory)
+				{
+				host_directory = g_strconcat("--directory=", working_directory, NULL);
+				args[n++] = host_directory;
+				}
+			if ((ed->flags & EDITOR_DEST) && fd && fd->change && fd->change->dest)
+				{
+				host_destination = g_strconcat("--env=GEEQIE_DESTINATION=", fd->change->dest, NULL);
+				args[n++] = host_destination;
+				}
+			}
 		args[n++] = options->shell.path;
 		if (options->shell.options && *options->shell.options)
 			args[n++] = options->shell.options;

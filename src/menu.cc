@@ -23,6 +23,7 @@
 
 #include "collect-io.h"
 #include "history-list.h"
+#include "options.h"
 #include "intl.h"
 #include "main-defines.h"
 #include "ui-fileops.h"
@@ -58,12 +59,11 @@ void submenu_add_move_history(GMenu *menu, const gchar *action_name)
 	const auto *history = history_list_peek("move_copy");
 	if (!history) return;
 
-	constexpr gint max_entries = 15;
 	g_autoptr(GMenu) recent = g_menu_new();
 
 	for (const auto &path : *history)
 		{
-		if (g_menu_model_get_n_items(G_MENU_MODEL(recent)) >= max_entries) break;
+		if (g_menu_model_get_n_items(G_MENU_MODEL(recent)) >= options->move_history_maxsize) break;
 		if (!isdir(path.c_str())) continue;
 
 		g_autofree gchar *text = g_strdup_printf("%s (%s)", filename_from_path(path.c_str()), path.c_str());

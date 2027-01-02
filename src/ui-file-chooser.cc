@@ -30,6 +30,11 @@
 #include "ui-misc.h"
 #include "ui-tabcomp.h"
 
+#if defined(GDK_WINDOWING_X11) && HAVE_X11
+#include <X11/Xatom.h>
+#include <gdk/x11/gdkx.h>
+#endif
+
 namespace {
 
 constexpr gint FILE_DIALOG_RESPONSE_ALTERNATE = 1;
@@ -611,6 +616,7 @@ void history_popup_cb(GtkMenuButton *menu_button, gpointer data)
 			{
 			GtkWidget *item = gtk_button_new_with_label(path.c_str());
 			gtk_widget_add_css_class(item, "flat");
+			gtk_widget_add_css_class(item, "history-item");
 			gtk_widget_set_halign(gtk_button_get_child(GTK_BUTTON(item)), GTK_ALIGN_START);
 			g_signal_connect(item, "clicked", G_CALLBACK(history_item_clicked_cb), data);
 			gtk_box_append(GTK_BOX(box), item);
@@ -618,7 +624,14 @@ void history_popup_cb(GtkMenuButton *menu_button, gpointer data)
 		}
 	if (!gtk_widget_get_first_child(box)) gtk_box_append(GTK_BOX(box), gtk_label_new(_("No history")));
 
-	gtk_popover_set_child(gtk_menu_button_get_popover(menu_button), box);
+	GtkWidget *scrolled = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+	gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(scrolled), TRUE);
+	gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scrolled), TRUE);
+	gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(scrolled), 480);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), box);
+
+	gtk_popover_set_child(gtk_menu_button_get_popover(menu_button), scrolled);
 }
 
 void history_clear_clicked_cb(GtkButton *button, gpointer)
@@ -747,6 +760,44 @@ void keep_path_end_visible(GtkWidget *widget)
 
 	for (GtkWidget *child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child))
 		keep_path_end_visible(child);
+}
+
+/* The window manager animates dialog windows in, but not utility windows.
+ * GTK4 has no API for the window type, so this is X11 only. */
+void skip_map_animation(GtkWidget *window)
+{
+#if defined(GDK_WINDOWING_X11) && HAVE_X11
+	GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+	if (!GDK_IS_X11_SURFACE(surface)) return;
+
+#ifndef SHOW_ALL_DEPRECATED_WARNINGS
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+#endif
+	Display *display = gdk_x11_display_get_xdisplay(gdk_surface_get_display(surface));
+	const Atom type = XInternAtom(display, "_NET_WM_WINDOW_TYPE_UTILITY", False); // NOTRANSLATE: X11 atom
+	XChangeProperty(display, gdk_x11_surface_get_xid(surface), XInternAtom(display, "_NET_WM_WINDOW_TYPE", False), // NOTRANSLATE: X11 atom
+	                XA_ATOM, 32, PropModeReplace, reinterpret_cast<const guchar *>(&type), 1);
+
+	/* utility windows are not centered over their parent by the window manager */
+	GtkWindow *parent = gtk_window_get_transient_for(GTK_WINDOW(window));
+	GdkSurface *parent_surface = parent ? gtk_native_get_surface(GTK_NATIVE(parent)) : nullptr;
+	XWindowAttributes own;
+	XWindowAttributes over;
+	gint x;
+	gint y;
+	Window child;
+	if (parent_surface &&
+	    XGetWindowAttributes(display, gdk_x11_surface_get_xid(surface), &own) &&
+	    XGetWindowAttributes(display, gdk_x11_surface_get_xid(parent_surface), &over) &&
+	    XTranslateCoordinates(display, gdk_x11_surface_get_xid(parent_surface), over.root, 0, 0, &x, &y, &child))
+		{
+		XMoveWindow(display, gdk_x11_surface_get_xid(surface),
+		            x + ((over.width - own.width) / 2), y + ((over.height - own.height) / 2));
+		}
+#ifndef SHOW_ALL_DEPRECATED_WARNINGS
+	G_GNUC_END_IGNORE_DEPRECATIONS
+#endif
+#endif
 }
 
 GFile *get_selected_file(PendingFileDialog *pending)
@@ -1163,6 +1214,8 @@ void file_dialog_show(const FileDialogData &fdd)
 	pending->preview_timer_id = g_timeout_add(250, preview_timer_cb, pending);
 
 	gtk_window_present(GTK_WINDOW(pending->dialog));
+	/* after present, which sets the type itself; sent before the window manager reads it */
+	if (fdd.action == FileDialogAction::SELECT_FOLDER) skip_map_animation(pending->dialog);
 	if (fdd.focus_accept)
 		{
 		gtk_widget_grab_focus(accept_button);

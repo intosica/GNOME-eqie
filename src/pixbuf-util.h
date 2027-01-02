@@ -45,6 +45,8 @@ GdkPixbuf *pixbuf_from_cairo_surface(cairo_surface_t *surface);
 /** @return A new Cairo surface owned by the caller, or nullptr on failure. */
 cairo_surface_t *pixbuf_to_cairo_surface(GdkPixbuf *pixbuf);
 GdkTexture *pixbuf_to_texture(GdkPixbuf *pixbuf);
+/** @brief Puts @a pixbuf on @a clipboard as a pre-encoded PNG plus a texture. */
+void pixbuf_copy_to_clipboard(GdkClipboard *clipboard, GdkPixbuf *pixbuf);
 /**
  * @brief Creates a paintable that shows @a pixbuf at @a width x @a height logical pixels
  *

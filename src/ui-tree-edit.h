@@ -35,6 +35,7 @@ struct TreeEditData
 	GtkWidget *window;
 	GtkWidget *entry;
 	gboolean closing;
+	GtkEventController *focus_controller;
 
 	gchar *old_name;
 

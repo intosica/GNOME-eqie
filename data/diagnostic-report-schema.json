@@ -191,6 +191,8 @@
     "src/rcfile.cc::write_global_attributes::rectangle_draw_portrait": "not-collected",
     "src/rcfile.cc::write_global_attributes::save_dialog_window_positions": "not-collected",
     "src/rcfile.cc::write_global_attributes::save_window_positions": "not-collected",
+    "src/rcfile.cc::write_global_attributes::restore_last_session": "not-collected",
+    "src/rcfile.cc::write_global_attributes::move_history_maxsize": "not-collected",
     "src/rcfile.cc::write_global_attributes::save_window_fullscreen": "not-collected",
     "src/rcfile.cc::write_global_attributes::save_window_monitor": "not-collected",
     "src/rcfile.cc::write_global_attributes::save_window_workspace": "not-collected",

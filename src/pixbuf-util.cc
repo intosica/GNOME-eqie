@@ -287,6 +287,31 @@ GdkTexture *pixbuf_to_texture(GdkPixbuf *pixbuf)
 	                              gdk_pixbuf_get_rowstride(pixbuf));
 }
 
+void pixbuf_copy_to_clipboard(GdkClipboard *clipboard, GdkPixbuf *pixbuf)
+{
+	if (!clipboard || !pixbuf) return;
+
+	g_autoptr(GdkTexture) texture = pixbuf_to_texture(pixbuf);
+	GdkContentProvider *texture_provider = gdk_content_provider_new_typed(GDK_TYPE_TEXTURE, texture);
+
+	/* Encode the PNG now instead of while another app reads it. Readers such as
+	 * arboard (Rust apps) give up if the owner pauses for ~10 ms between X11 INCR
+	 * chunks, which GTK's on-demand encoder does for large images. */
+	gchar *buffer = nullptr;
+	gsize size = 0;
+	if (!gdk_pixbuf_save_to_buffer(pixbuf, &buffer, &size, "png", nullptr, "compression", "1", nullptr))
+		{
+		gdk_clipboard_set_content(clipboard, texture_provider);
+		g_object_unref(texture_provider);
+		return;
+		}
+
+	g_autoptr(GBytes) png = g_bytes_new_take(buffer, size);
+	GdkContentProvider *providers[] = {gdk_content_provider_new_for_bytes("image/png", png), texture_provider};
+	g_autoptr(GdkContentProvider) provider = gdk_content_provider_new_union(providers, G_N_ELEMENTS(providers));
+	gdk_clipboard_set_content(clipboard, provider);
+}
+
 cairo_surface_t *pixbuf_to_cairo_surface(GdkPixbuf *pixbuf)
 {
 	if (!pixbuf) return nullptr;

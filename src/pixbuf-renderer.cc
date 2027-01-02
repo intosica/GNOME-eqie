@@ -2256,6 +2256,18 @@ static void pr_unrealize_cb(GtkWidget *widget, gpointer)
  *-------------------------------------------------------------------
  */
 
+gboolean pixbuf_renderer_drag_starts_dnd(PixbufRenderer *pr, guint button)
+{
+	if (button == GDK_BUTTON_MIDDLE) return TRUE;
+	if (button != GDK_BUTTON_PRIMARY || pr->scroller_id || pr->birdseye_drag || options->draw_rectangle) return FALSE;
+	if (pr->width > pr->viewport_width || pr->height > pr->viewport_height) return FALSE;
+
+	/* The drag takes over the pointer, so the release that ends panning never arrives. */
+	pr->in_drag = FALSE;
+	pr->click_pending = FALSE;
+	return TRUE;
+}
+
 void pixbuf_renderer_scroll(PixbufRenderer *pr, gint x, gint y)
 {
 	gint old_x;

@@ -495,9 +495,7 @@ static void layout_menu_copy_image_cb(GSimpleAction *, GVariant *, gpointer)
 		return;
 		}
 
-	GdkTexture *texture = pixbuf_to_texture(pixbuf);
-	gdk_clipboard_set_texture(clipboard, texture);
-	g_object_unref(texture);
+	pixbuf_copy_to_clipboard(clipboard, pixbuf);
 }
 
 static void layout_menu_cut_path_cb(GSimpleAction *, GVariant *, gpointer)

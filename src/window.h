@@ -27,6 +27,8 @@
 GtkWidget *window_new(const gchar *role, const gchar *icon, const gchar *subtitle);
 /** Return a borrowed, allowlisted diagnostic window type, or nullptr. */
 const char *window_get_diagnostic_type(GtkWidget *window);
+/* X11: GNOME Shell can put dialogs on another monitor than their parent */
+void window_center_on_parent(GtkWidget *window);
 void window_close_on_escape(GtkWidget *window, GtkPropagationPhase phase = GTK_PHASE_BUBBLE);
 gboolean window_maximized(GtkWidget *window);
 

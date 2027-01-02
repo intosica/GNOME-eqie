@@ -158,6 +158,7 @@ struct ConfOptions
 	gboolean sort_totals;
 
 	gint open_recent_list_maxsize;
+	gint move_history_maxsize;
 	gint recent_collections_list_maxsize;
 	gint recent_folder_image_list_maxsize;
 	gint dnd_icon_size;
@@ -166,6 +167,7 @@ struct ConfOptions
 	RectangleDrawAspectRatio rectangle_draw_aspect_ratio;
 	gboolean rectangle_draw_portrait;
 
+	gboolean restore_last_session; /**< Reopen the last folder and image at startup. */
 	gboolean save_window_positions;
 	gboolean save_window_workspace;
 	gboolean save_window_monitor;

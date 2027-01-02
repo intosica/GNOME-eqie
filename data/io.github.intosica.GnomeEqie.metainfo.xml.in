@@ -27,6 +27,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.3" date="2027-01-02">
+      <description>
+        <p>Images can be dragged to other apps, the session can be saved on exit, and Copy Image and opening in other apps are fixed. Move and Copy dialogs open faster, and keyboard shortcuts are now set by pressing the keys.</p>
+      </description>
+    </release>
     <release version="1.2" date="2026-12-30">
       <description>
         <p>File and folder dialogs no longer cut off the current folder in long paths.</p>

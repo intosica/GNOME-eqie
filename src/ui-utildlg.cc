@@ -347,7 +347,11 @@ static void generic_dialog_setup(GenericDialog *gd,
 			if (GTK_IS_WINDOW(top)) window = GTK_WINDOW(top);
 			}
 
-		if (window) gtk_window_set_transient_for(GTK_WINDOW(gd->dialog), window);
+		if (window)
+			{
+			gtk_window_set_transient_for(GTK_WINDOW(gd->dialog), window);
+			window_center_on_parent(gd->dialog);
+			}
 		}
 
 	g_signal_connect(G_OBJECT(gd->dialog), "close-request",

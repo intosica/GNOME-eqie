@@ -3792,7 +3792,10 @@ void layout_write_config(LayoutWindow *lw, RcString &rc)
 
 static gchar *layout_config_startup_path(const LayoutOptions &lop)
 {
-	switch (lop.startup_path)
+	/* ponytail: one shared history, so every restored window opens the same last folder;
+	 * store a path per <layout> if multi-window sessions need their own.
+	 */
+	switch (options->restore_last_session ? STARTUP_PATH_LAST : lop.startup_path)
 		{
 		case STARTUP_PATH_LAST:
 			{

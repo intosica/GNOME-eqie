@@ -406,6 +406,7 @@ geeqie_exe = executable('gnome-eqie', project_sources,
 dependencies : [
 gtk_dep,
 adw_dep,
+x11_dep,
 appkit_dep,
 ddjvuapi_dep,
 exiv2_dep,

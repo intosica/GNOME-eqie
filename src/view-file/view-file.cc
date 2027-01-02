@@ -976,11 +976,7 @@ static void vf_pop_menu_copy_image_done_cb(ImageLoader *loader, gpointer data)
 	auto *copy_data = static_cast<VfCopyImageData *>(data);
 	GdkPixbuf *pixbuf = success ? image_loader_get_pixbuf(loader) : nullptr;
 
-	if (pixbuf)
-		{
-		g_autoptr(GdkTexture) texture = pixbuf_to_texture(pixbuf);
-		gdk_clipboard_set_texture(copy_data->clipboard, texture);
-		}
+	pixbuf_copy_to_clipboard(copy_data->clipboard, pixbuf);
 
 	g_object_unref(copy_data->clipboard);
 	g_clear_object(&copy_data->loader);

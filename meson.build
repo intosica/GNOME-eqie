@@ -69,6 +69,7 @@ adw_dep = dependency('libadwaita-1', version : '>=1.5', required : true)
 glib_dep = dependency('glib-2.0', version : '>=2.66', required: true)
 gio_unix_dep = dependency('gio-unix-2.0', version : '>=2.66', required: true)
 pango_dep = dependency('pango', version : '>=1.46', required: true)
+x11_dep = dependency('x11', required: false) # window type of the Move and Copy dialogs
 
 option = get_option('git')
 if not option.disabled()
@@ -162,6 +163,8 @@ conf_data.set('HAVE_STAT_TIM', (cc.has_member('struct stat', 'st_mtim.tv_nsec', 
 conf_data.set('HAVE_STAT_TIMESPEC', (cc.has_member('struct stat', 'st_mtimespec.tv_nsec', prefix : '#include <sys/stat.h>') and cc.has_member('struct stat', 'st_ctimespec.tv_nsec', prefix : '#include <sys/stat.h>')) ? 1 : 0)
 
 # Detect if mntent.h is available
+conf_data.set('HAVE_X11', x11_dep.found() ? 1 : 0)
+
 conf_data.set('HAVE_MNTENT_H', 0)
 if cc.has_header('mntent.h')
     conf_data.set('HAVE_MNTENT_H', 1)

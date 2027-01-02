@@ -244,7 +244,6 @@ enum {
 	AE_ACTION,
 	AE_KEY,
 	AE_DESCRIPTION,
-	AE_ACCEL,
 	AE_ICON
 };
 
@@ -482,6 +481,7 @@ static void config_window_apply(const ConfOptions *c_options)
 	options->file_ops.safe_delete_folder_maxsize = c_options->file_ops.safe_delete_folder_maxsize;
 	const bool sidebar_location_changed = options->sidebars_with_tools != c_options->sidebars_with_tools;
 	options->sidebars_with_tools = c_options->sidebars_with_tools;
+	options->restore_last_session = c_options->restore_last_session;
 	options->save_window_positions = c_options->save_window_positions;
 	options->save_window_workspace = c_options->save_window_workspace;
 	options->save_window_monitor = c_options->save_window_monitor;
@@ -618,6 +618,7 @@ static void config_window_apply(const ConfOptions *c_options)
 	options->auto_next_folder = c_options->auto_next_folder;
 
 	options->open_recent_list_maxsize = c_options->open_recent_list_maxsize;
+	options->move_history_maxsize = c_options->move_history_maxsize;
 	options->recent_collections_list_maxsize = c_options->recent_collections_list_maxsize;
 	options->recent_folder_image_list_maxsize = c_options->recent_folder_image_list_maxsize;
 	options->dnd_icon_size = c_options->dnd_icon_size;
@@ -1596,7 +1597,7 @@ static void accel_store_populate()
 #endif
 		if (!description)
 			{
-			description = "UNKNOWN";
+			description = groups[i];
 			}
 
 		auto *row = accel_row_new(groups[i], accels ? accels : "", description, icon_name);
@@ -1627,6 +1628,12 @@ static void accel_store_populate()
 		}
 #endif
 
+	/* main window commands first: they are what people usually want to change */
+	g_list_store_sort(accel_store, +[](gconstpointer a, gconstpointer b, gpointer) -> gint
+		{
+		auto rank = [](gconstpointer row) { return g_str_has_prefix(static_cast<const AccelRow *>(row)->action, "win.main-win") ? 0 : 1; };
+		return rank(a) - rank(b);
+		}, nullptr);
 }
 
 static gboolean accel_reload_and_apply_cb(gpointer)
@@ -1882,83 +1889,244 @@ static void accel_keyboard_page_map_cb(GtkWidget *keyboard_page, gpointer)
 	                   g_object_ref(keyboard_page), g_object_unref);
 }
 
-struct AccelReplaceData
+/* Human-readable form of an "accel;accel" list, e.g. "Ctrl+M, Delete". */
+static std::string accel_list_label(const gchar *accelerators)
 {
-	GtkEditable *label;
-	std::string action;
-	std::string old_accelerators;
-	std::string new_accelerators;
-	std::vector<std::pair<std::string, std::string>> conflicts;
+	std::string result;
+	g_auto(GStrv) list = g_strsplit(accelerators ? accelerators : "", ";", -1);
+	for (gchar **accelerator = list; *accelerator; accelerator++)
+		{
+		guint key = 0;
+		GdkModifierType mods;
+		gtk_accelerator_parse(g_strstrip(*accelerator), &key, &mods);
+		if (!key) continue;
+
+		g_autofree gchar *label = gtk_accelerator_get_label(key, mods);
+		if (!result.empty()) result += ", "; // NOTRANSLATE: List separator.
+		result += label;
+		}
+	return result;
+}
+
+/* The window an action belongs to; many commands exist once per window. */
+static const gchar *accel_window_label(const gchar *action)
+{
+	if (g_str_has_prefix(action, "win.main-win")) return _("Main window");
+	if (g_str_has_prefix(action, "win.image-win")) return _("Image window");
+	if (g_str_has_prefix(action, "win.dupe-win")) return _("Find duplicates");
+	if (g_str_has_prefix(action, "win.pan-win")) return _("Pan view");
+	if (g_str_has_prefix(action, "win.search-win")) return _("Search");
+	if (g_str_has_prefix(action, "app.")) return _("Everywhere");
+	return _("Other");
+}
+
+/* "Press the new shortcut" window */
+
+struct AccelCapture
+{
+	AccelRow *row;
+	GtkWidget *window;
+	GtkWidget *preview;
+	GtkWidget *note;
+	GtkWidget *set_button;
+	GtkWidget *add_button;
+	std::string pending;
 };
 
-static void accel_replace_data_free(AccelReplaceData *data)
+static void accel_capture_free(gpointer data)
 {
-	g_object_unref(data->label);
-	delete data;
+	auto *capture = static_cast<AccelCapture *>(data);
+	g_object_unref(capture->row);
+	delete capture;
 }
 
-static void accel_replace_cancel_cb(GenericDialog *, gpointer data)
+/* Saves keys for the edited action, taking them away from any action they clash with. */
+static void accel_capture_apply(AccelCapture *capture, const std::string &accelerators, const std::string &taken)
 {
-	auto *replace_data = static_cast<AccelReplaceData *>(data);
-	gtk_editable_set_text(replace_data->label, replace_data->old_accelerators.c_str());
-	accel_replace_data_free(replace_data);
-}
+	std::vector<std::pair<std::string, std::string>> others;
+	if (!taken.empty())
+		{
+		g_autoptr(GHashTable) requested = accel_normalized_set(taken.c_str());
+		for (const AccelRow *conflict : accel_conflicting_rows(capture->row, taken.c_str()))
+			{
+			g_autofree gchar *remaining = accel_remove_conflicts(conflict->key, requested);
+			others.emplace_back(conflict->action, remaining);
+			}
+		}
 
-static void accel_replace_ok_cb(GenericDialog *, gpointer data)
-{
-	auto *replace_data = static_cast<AccelReplaceData *>(data);
-	g_autoptr(GHashTable) replacements = accel_normalized_set(replace_data->new_accelerators.c_str());
 	bool success = true;
-	for (const auto &[action, accelerators] : replace_data->conflicts)
+	for (const auto &[action, remaining] : others)
 		{
-		g_autofree gchar *remaining = accel_remove_conflicts(accelerators.c_str(), replacements);
-		success = update_modified_shortcut(action.c_str(), remaining) && success;
+		success = update_modified_shortcut(action.c_str(), remaining.c_str()) && success;
 		}
-	if (success) success = update_modified_shortcut(replace_data->action.c_str(), replace_data->new_accelerators.c_str());
+	if (success) success = update_modified_shortcut(capture->row->action, accelerators.c_str());
 	if (success) accel_reload_and_apply();
-	accel_replace_data_free(replace_data);
+
+	gtk_window_destroy(GTK_WINDOW(capture->window));
 }
 
-static void accel_key_editing_changed(GtkEditableLabel *label, GParamSpec *, gpointer)
+static void accel_capture_set_cb(GtkWidget *, gpointer data)
 {
-	if (accel_reloading) return;
-	if (gtk_editable_label_get_editing(label)) return;
-	auto *row = static_cast<AccelRow *>(g_object_get_data(G_OBJECT(label), "accel-row"));
-	if (!row) return;
-	const gchar *new_text = gtk_editable_get_text(GTK_EDITABLE(label));
-	if (g_strcmp0(row->key, new_text) == 0) return;
+	auto *capture = static_cast<AccelCapture *>(data);
+	accel_capture_apply(capture, capture->pending, capture->pending);
+}
 
-	if (!accelerator_string_is_valid(new_text))
+static void accel_capture_add_cb(GtkWidget *, gpointer data)
+{
+	auto *capture = static_cast<AccelCapture *>(data);
+	accel_capture_apply(capture, std::string(capture->row->key) + ';' + capture->pending, capture->pending);
+}
+
+static void accel_capture_remove_cb(GtkWidget *, gpointer data)
+{
+	accel_capture_apply(static_cast<AccelCapture *>(data), "", "");
+}
+
+static void accel_capture_default_cb(GtkWidget *, gpointer data)
+{
+	auto *capture = static_cast<AccelCapture *>(data);
+	if (remove_modified_shortcut(capture->row->action)) accel_reload_and_apply();
+	gtk_window_destroy(GTK_WINDOW(capture->window));
+}
+
+static void accel_capture_cancel_cb(GtkWidget *, gpointer data)
+{
+	gtk_window_destroy(GTK_WINDOW(static_cast<AccelCapture *>(data)->window));
+}
+
+static gchar *accel_from_key(guint key, GdkModifierType state)
+{
+	auto mods = static_cast<GdkModifierType>(state & gtk_accelerator_get_default_mod_mask());
+	if (key == GDK_KEY_ISO_Left_Tab) key = GDK_KEY_Tab;
+
+	const guint lowercase_key = gdk_keyval_to_lower(key);
+	if (lowercase_key != gdk_keyval_to_upper(key))
 		{
-		warning_dialog(_("Invalid shortcut"), _("The shortcut must use GTK accelerator syntax. Separate multiple shortcuts with semicolons."),
-		               GQ_ICON_DIALOG_WARNING, configwindow);
-		return;
+		/* GTK may report a shifted letter as an uppercase keyval */
+		if (gdk_keyval_is_upper(key)) mods = static_cast<GdkModifierType>(mods | GDK_SHIFT_MASK);
+		key = lowercase_key;
+		}
+	else if (g_unichar_isgraph(gdk_keyval_to_unicode(key)) &&
+	         !g_unichar_isalnum(gdk_keyval_to_unicode(key)))
+		{
+		/* The keyval already is the shifted symbol, e.g. parenright for Shift+0 */
+		mods = static_cast<GdkModifierType>(mods & ~GDK_SHIFT_MASK);
+		}
+	return gtk_accelerator_name(key, mods);
+}
+
+static gboolean accel_capture_key_press(GtkEventControllerKey *, guint keyval, guint, GdkModifierType state, gpointer data)
+{
+	auto *capture = static_cast<AccelCapture *>(data);
+	if ((keyval >= GDK_KEY_Shift_L && keyval <= GDK_KEY_Hyper_R) ||
+	    keyval == GDK_KEY_ISO_Level3_Shift || keyval == GDK_KEY_Num_Lock) return TRUE;
+
+	const bool bare = !(state & gtk_accelerator_get_default_mod_mask());
+	if (bare && keyval == GDK_KEY_Escape)
+		{
+		gtk_window_destroy(GTK_WINDOW(capture->window));
+		return TRUE;
+		}
+	/* Enter confirms; to assign Enter itself, press it first */
+	if (bare && keyval == GDK_KEY_Return && !capture->pending.empty())
+		{
+		accel_capture_set_cb(nullptr, capture);
+		return TRUE;
 		}
 
-	const auto conflicts = accel_conflicting_rows(row, new_text);
-	if (conflicts.empty())
-		{
-		if (update_modified_shortcut(row->action, new_text)) accel_reload_and_apply();
-		return;
-		}
+	g_autofree gchar *accel = accel_from_key(keyval, state);
+	capture->pending = accel;
+	g_autofree gchar *markup = g_markup_printf_escaped("<span size='xx-large' weight='bold'>%s</span>", // NOTRANSLATE: Pango markup.
+	                                                   accel_list_label(accel).c_str());
+	gtk_label_set_markup(GTK_LABEL(capture->preview), markup);
 
-	auto *replace_data = new AccelReplaceData{GTK_EDITABLE(g_object_ref(label)), row->action, row->key, new_text, {}};
-	g_autoptr(GString) conflicting_commands = g_string_new(nullptr);
-	for (const AccelRow *conflict : conflicts)
+	g_autoptr(GString) used_by = g_string_new(nullptr);
+	for (const AccelRow *conflict : accel_conflicting_rows(capture->row, accel))
 		{
-		replace_data->conflicts.emplace_back(conflict->action, conflict->key);
-		if (conflicting_commands->len > 0) g_string_append_c(conflicting_commands, '\n');
-		g_string_append(conflicting_commands, conflict->action);
+		g_string_append_printf(used_by, "\n%s (%s)", conflict->description, accel_window_label(conflict->action)); // NOTRANSLATE: List layout.
 		}
+	g_autofree gchar *note = used_by->len
+		? g_strdup_printf(_("Already used by:%s\nReplacing removes it from there."), used_by->str)
+		: g_strdup(_("Press Enter to confirm, or press different keys."));
+	gtk_label_set_text(GTK_LABEL(capture->note), note);
+	gtk_button_set_label(GTK_BUTTON(capture->set_button), used_by->len ? _("Replace") : _("Set shortcut"));
+	gtk_widget_set_sensitive(capture->set_button, TRUE);
+	gtk_widget_set_sensitive(capture->add_button, TRUE);
+	return TRUE;
+}
 
-	g_autofree gchar *message = g_strdup_printf(_("The shortcut is already assigned to:\n%s\n\nReplace the existing assignment?"), conflicting_commands->str);
-	GtkWidget *parent = GTK_IS_WINDOW(configwindow) ? configwindow : widget_get_toplevel(GTK_WIDGET(label));
-	GenericDialog *gd = generic_dialog_new(_("Shortcut conflict"), "shortcut_conflict", parent, TRUE,
-	                                       accel_replace_cancel_cb, replace_data);
-	gtk_window_set_modal(GTK_WINDOW(gd->dialog), TRUE);
-	generic_dialog_add_message(gd, GQ_ICON_DIALOG_WARNING, _("Shortcut conflict"), message, TRUE);
-	generic_dialog_add_button(gd, GQ_ICON_OK, _("Replace"), accel_replace_ok_cb, TRUE);
-	gtk_window_present(GTK_WINDOW(gd->dialog));
+static void accel_capture_show(AccelRow *row)
+{
+	auto *capture = new AccelCapture{static_cast<AccelRow *>(g_object_ref(row)), gtk_window_new(), nullptr, nullptr, nullptr, nullptr, {}};
+	GtkWindow *window = GTK_WINDOW(capture->window);
+	g_object_set_data_full(G_OBJECT(window), "accel-capture", capture, accel_capture_free);
+	gtk_window_set_title(window, _("Set shortcut"));
+	gtk_window_set_modal(window, TRUE);
+	gtk_window_set_destroy_with_parent(window, TRUE);
+	gtk_window_set_transient_for(window, GTK_WINDOW(configwindow));
+	window_center_on_parent(capture->window);
+	gtk_window_set_default_size(window, 480, -1);
+
+	GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, PREF_PAD_GROUP);
+	gtk_widget_set_margin_top(vbox, PREF_PAD_GROUP);
+	gtk_widget_set_margin_bottom(vbox, PREF_PAD_GROUP);
+	gtk_widget_set_margin_start(vbox, PREF_PAD_GROUP);
+	gtk_widget_set_margin_end(vbox, PREF_PAD_GROUP);
+	gtk_window_set_child(window, vbox);
+
+	const std::string current = accel_list_label(row->key);
+	g_autofree gchar *title = g_strdup_printf("%s — %s", row->description, accel_window_label(row->action)); // NOTRANSLATE: Punctuation.
+	g_autofree gchar *now = g_strdup_printf(_("Current shortcut: %s"), current.empty() ? _("none") : current.c_str());
+	gtk_box_append(GTK_BOX(vbox), gtk_label_new(title));
+	gtk_box_append(GTK_BOX(vbox), gtk_label_new(now));
+
+	capture->preview = gtk_label_new(nullptr);
+	g_autofree gchar *prompt = g_markup_printf_escaped("<span size='x-large'>%s</span>", _("Press the new keys…")); // NOTRANSLATE: Pango markup.
+	gtk_label_set_markup(GTK_LABEL(capture->preview), prompt);
+	gtk_box_append(GTK_BOX(vbox), capture->preview);
+
+	capture->note = gtk_label_new(_("Press Esc to cancel."));
+	gtk_label_set_wrap(GTK_LABEL(capture->note), TRUE);
+	gtk_label_set_justify(GTK_LABEL(capture->note), GTK_JUSTIFY_CENTER);
+	gtk_box_append(GTK_BOX(vbox), capture->note);
+
+	GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, PREF_PAD_BUTTON_GAP);
+	gtk_widget_set_halign(buttons, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), buttons);
+
+	pref_button_new(buttons, nullptr, _("Use default"), G_CALLBACK(accel_capture_default_cb), capture);
+	pref_button_new(buttons, nullptr, _("Remove shortcut"), G_CALLBACK(accel_capture_remove_cb), capture);
+	pref_button_new(buttons, nullptr, _("Cancel"), G_CALLBACK(accel_capture_cancel_cb), capture);
+	capture->add_button = pref_button_new(buttons, nullptr, _("Add as extra"), G_CALLBACK(accel_capture_add_cb), capture);
+	capture->set_button = pref_button_new(buttons, nullptr, _("Set shortcut"), G_CALLBACK(accel_capture_set_cb), capture);
+	gtk_widget_set_sensitive(capture->set_button, FALSE);
+	gtk_widget_set_sensitive(capture->add_button, FALSE);
+	gtk_widget_set_visible(capture->add_button, !current.empty());
+
+	GtkEventController *controller = gtk_event_controller_key_new();
+	gtk_event_controller_set_propagation_phase(controller, GTK_PHASE_CAPTURE);
+	g_signal_connect(controller, "key-pressed", G_CALLBACK(accel_capture_key_press), capture);
+	gtk_widget_add_controller(capture->window, controller);
+
+	gtk_window_present(window);
+}
+
+static void accel_cell_clicked_cb(GtkButton *button, gpointer)
+{
+	auto *row = static_cast<AccelRow *>(g_object_get_data(G_OBJECT(button), "accel-row"));
+	if (row) accel_capture_show(row);
+}
+
+static void accel_row_activate_cb(GtkColumnView *view, guint position, gpointer)
+{
+	g_autoptr(GObject) row = G_OBJECT(g_list_model_get_item(G_LIST_MODEL(gtk_column_view_get_model(view)), position));
+	if (row) accel_capture_show(reinterpret_cast<AccelRow *>(row));
+}
+
+static void accel_change_cb(GtkWidget *, gpointer data)
+{
+	auto *row = static_cast<AccelRow *>(gtk_single_selection_get_selected_item(GTK_SINGLE_SELECTION(data)));
+	if (row) accel_capture_show(row);
 }
 
 static void accel_default_cb(GtkWidget *, gpointer)
@@ -2634,6 +2802,10 @@ static void config_tab_windows(GtkWidget *notebook, ConfOptions *c_options)
 	vbox = scrolled_notebook_page(notebook, _("Windows"));
 
 	group = pref_group_new(vbox, FALSE, _("State"), GTK_ORIENTATION_VERTICAL);
+
+	GtkWidget *session_button = pref_checkbox_new_int(group, _("Save session on exit"),
+	                                                  options->restore_last_session, &c_options->restore_last_session);
+	gtk_widget_set_tooltip_text(session_button, _("Reopen the last folder and image at the next startup"));
 
 	ct_button = pref_checkbox_new_int(group, _("Restore previous windows and layout"),
 					  options->save_window_positions, &c_options->save_window_positions);
@@ -3803,6 +3975,9 @@ static void config_tab_behavior(GtkWidget *notebook, ConfOptions *c_options)
 	pref_spin_new_int(group, _("Recent folder list maximum size"), nullptr,
 			  1, 50, 1, options->open_recent_list_maxsize, &c_options->open_recent_list_maxsize);
 
+	pref_spin_new_int(group, _("Move and copy history size"), nullptr,
+			  5, 200, 1, options->move_history_maxsize, &c_options->move_history_maxsize);
+
 	pref_spin_new_int(group, _("Recent collections list maximum size"), nullptr,
 			  1, 1000, 1, options->recent_collections_list_maxsize, &c_options->recent_collections_list_maxsize);
 
@@ -3869,7 +4044,7 @@ static const gchar *accel_row_text(AccelRow *row, gint column)
 {
 	switch (column)
 		{
-		case AE_ACTION: return row->action;
+		case AE_ACTION: return accel_window_label(row->action);
 		case AE_KEY: return row->key;
 		case AE_DESCRIPTION: return row->description;
 		case AE_ICON: return row->icon;
@@ -3896,8 +4071,10 @@ static void accel_factory_setup(GtkSignalListItemFactory *factory, GtkListItem *
 		}
 	else if (column == AE_KEY)
 		{
-		widget = gtk_editable_label_new("");
-		g_signal_connect(widget, "notify::editing", G_CALLBACK(accel_key_editing_changed), nullptr);
+		widget = gtk_button_new_with_label("");
+		gtk_button_set_has_frame(GTK_BUTTON(widget), FALSE);
+		gtk_widget_set_tooltip_text(widget, _("Click to set a shortcut"));
+		g_signal_connect(widget, "clicked", G_CALLBACK(accel_cell_clicked_cb), nullptr);
 		}
 	else
 		{
@@ -3919,7 +4096,8 @@ static void accel_factory_bind(GtkSignalListItemFactory *factory, GtkListItem *l
 	else if (column == AE_KEY)
 		{
 		g_object_set_data(G_OBJECT(widget), "accel-row", row);
-		gtk_editable_set_text(GTK_EDITABLE(widget), row->key);
+		const std::string label = accel_list_label(row->key);
+		gtk_button_set_label(GTK_BUTTON(widget), label.empty() ? _("Set…") : label.c_str());
 		}
 	else
 		{
@@ -3956,7 +4134,8 @@ static gboolean accel_filter_cb(gpointer item, gpointer data)
 	if (!query || query[0] == '\0') return TRUE;
 
 	g_autofree gchar *query_folded = g_utf8_casefold(query, -1);
-	for (const gchar *text : { row->action, row->key, row->description })
+	const std::string label = accel_list_label(row->key);
+	for (const gchar *text : { static_cast<const gchar *>(row->action), label.c_str(), static_cast<const gchar *>(row->description) })
 		{
 		g_autofree gchar *text_folded = g_utf8_casefold(text, -1);
 		if (g_strstr_len(text_folded, -1, query_folded)) return TRUE;
@@ -3967,57 +4146,6 @@ static gboolean accel_filter_cb(gpointer item, gpointer data)
 static void accel_search_changed(GtkSearchEntry *, gpointer data)
 {
 	gtk_filter_changed(GTK_FILTER(data), GTK_FILTER_CHANGE_DIFFERENT);
-}
-
-static bool accel_capture_key_press(GtkEventControllerKey *, guint keyval, [[maybe_unused]] guint keycode, GdkModifierType state, gpointer data)
-{
-	auto *widget = static_cast<GtkWidget *>(data);
-	unsigned int key = keyval;
-	auto mods = (GdkModifierType)(state & gtk_accelerator_get_default_mod_mask());
-
-	/* Ignore pure modifier presses */
-	if (key == GDK_KEY_Shift_L || key == GDK_KEY_Shift_R ||
-	        key == GDK_KEY_Control_L || key == GDK_KEY_Control_R ||
-	        key == GDK_KEY_Alt_L || key == GDK_KEY_Alt_R ||
-	        key == GDK_KEY_Meta_L || key == GDK_KEY_Meta_R ||
-	        key == GDK_KEY_Super_L || key == GDK_KEY_Super_R)
-		{
-		return TRUE;
-		}
-
-	g_autofree char *accel = nullptr;
-	const guint lowercase_key = gdk_keyval_to_lower(key);
-	const bool alphabetic_key = lowercase_key != gdk_keyval_to_upper(key);
-	const bool shifted_alpha = alphabetic_key &&
-	                           ((mods & GDK_SHIFT_MASK) || (gdk_keyval_is_upper(key) && lowercase_key != key));
-	if (shifted_alpha)
-		{
-		/* GTK may report a shifted letter as an uppercase keyval without
-		 * retaining Shift in the controller state. Build the explicit form. */
-		key = lowercase_key;
-		auto mods_without_shift = static_cast<GdkModifierType>(mods & ~GDK_SHIFT_MASK);
-		g_autofree gchar *unshifted = gtk_accelerator_name(key, mods_without_shift);
-		accel = g_strconcat("<Shift>", unshifted, nullptr);
-		}
-	else if ((mods & GDK_SHIFT_MASK) &&
-	         g_unichar_isgraph(gdk_keyval_to_unicode(key)) &&
-	         !g_unichar_isalnum(gdk_keyval_to_unicode(key)))
-		{
-		/* The keyval already represents the shifted symbol, for example
-		 * parenright for Shift+0, so an additional Shift is incorrect. */
-		auto mods_without_shift = static_cast<GdkModifierType>(mods & ~GDK_SHIFT_MASK);
-		accel = gtk_accelerator_name(key, mods_without_shift);
-		}
-	else
-		{
-		accel = gtk_accelerator_name(key, mods);
-		}
-	gtk_editable_set_text(GTK_EDITABLE(widget), accel);
-
-	GdkClipboard *cb = gdk_display_get_clipboard(gdk_display_get_default());
-	gdk_clipboard_set_text(cb, accel);
-
-	return TRUE;
 }
 
 static void config_tab_accelerators(GtkWidget *notebook)
@@ -4034,7 +4162,7 @@ static void config_tab_accelerators(GtkWidget *notebook)
 
 	group = pref_group_new(vbox, TRUE, _("Keyboard Shortcuts"), GTK_ORIENTATION_VERTICAL);
 	GtkWidget *search_entry = gtk_search_entry_new();
-	gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(search_entry), _("Search commands"));
+	gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(search_entry), _("Search by command or shortcut, e.g. delete or Ctrl+M"));
 	gtk_box_append(GTK_BOX(group), search_entry);
 
 	scrolled = gtk_scrolled_window_new();
@@ -4053,36 +4181,20 @@ static void config_tab_accelerators(GtkWidget *notebook)
 	accel_view = gtk_column_view_new(GTK_SELECTION_MODEL(selection));
 	gtk_sort_list_model_set_sorter(sort_model, gtk_column_view_get_sorter(GTK_COLUMN_VIEW(accel_view)));
 
-	gtk_column_view_append_column(GTK_COLUMN_VIEW(accel_view), accel_column_new(_("Command"), AE_ACTION));
+	g_signal_connect(accel_view, "activate", G_CALLBACK(accel_row_activate_cb), nullptr);
+	gtk_column_view_append_column(GTK_COLUMN_VIEW(accel_view), accel_column_new("", AE_ICON));
+	GtkColumnViewColumn *description_column = accel_column_new(_("Command"), AE_DESCRIPTION);
+	gtk_column_view_column_set_expand(description_column, TRUE);
+	gtk_column_view_append_column(GTK_COLUMN_VIEW(accel_view), description_column);
+	gtk_column_view_append_column(GTK_COLUMN_VIEW(accel_view), accel_column_new(_("Where"), AE_ACTION));
 	gtk_column_view_append_column(GTK_COLUMN_VIEW(accel_view), accel_column_new(_("Shortcut"), AE_KEY));
-	gtk_column_view_append_column(GTK_COLUMN_VIEW(accel_view), accel_column_new(_("Icon"), AE_ICON));
-	gtk_column_view_append_column(GTK_COLUMN_VIEW(accel_view), accel_column_new(_("Description"), AE_DESCRIPTION));
 
 	accel_store_populate();
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), accel_view);
 
 	hbox = pref_box_new(group, FALSE, GTK_ORIENTATION_HORIZONTAL, PREF_PAD_BUTTON_GAP);
 
-	GtkWidget *key_label = gtk_label_new_with_mnemonic("_Keystroke converter:");
-	GtkWidget *key_value = gtk_entry_new();
-	const char *tooltip = _("Click here and type the required key combination \n \
-The converted keycode is copied to the clipboard. \n\n \
-Use a semicolon to separate multiple entries. \n \
-Double-click on the Key column and add or replace the text.\n");
-
-	gtk_widget_set_tooltip_text(key_label, tooltip);
-	gtk_widget_set_tooltip_text(key_value, tooltip);
-
-	gtk_label_set_mnemonic_widget(GTK_LABEL(key_label), key_value);
-	gtk_box_append(GTK_BOX(hbox), key_label);
-
-	entry_set_text(GTK_ENTRY(key_value), "");
-	gtk_box_append(GTK_BOX(hbox), key_value);
-
-	GtkEventController *controller = gtk_event_controller_key_new();
-	gtk_event_controller_set_propagation_phase(controller, GTK_PHASE_CAPTURE);
-	g_signal_connect(controller, "key-pressed",  G_CALLBACK(accel_capture_key_press), key_value);
-	gtk_widget_add_controller(key_value, controller);
+	gtk_box_append(GTK_BOX(hbox), gtk_label_new(_("Click a shortcut, then press the new keys.")));
 
 	GtkWidget *end_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, PREF_PAD_BUTTON_GAP);
 	gtk_widget_set_hexpand(end_box, TRUE);
@@ -4090,7 +4202,8 @@ Double-click on the Key column and add or replace the text.\n");
 	gtk_box_append(GTK_BOX(hbox), end_box);
 
 	pref_button_new(end_box, nullptr, _("Reset selected"), G_CALLBACK(accel_reset_cb), selection);
-	pref_button_new(end_box, nullptr, _("Defaults"), G_CALLBACK(accel_default_cb), accel_view);
+	pref_button_new(end_box, nullptr, _("Change shortcut…"), G_CALLBACK(accel_change_cb), selection);
+	pref_button_new(end_box, nullptr, _("Reset all"), G_CALLBACK(accel_default_cb), accel_view);
 }
 
 /* toolbar tab */

@@ -65,6 +65,9 @@ static gboolean tree_edit_close_idle_cb(gpointer data)
 {
 	auto *ted = static_cast<TreeEditData *>(data);
 
+	/* The window can still treat the entry as focused, and report it leaving after ted is freed. */
+	g_signal_handlers_disconnect_by_data(ted->focus_controller, ted);
+
 	if (GTK_IS_POPOVER(ted->window))
 		{
 		gtk_popover_popdown(GTK_POPOVER(ted->window));
@@ -273,9 +276,9 @@ gboolean tree_edit_by_path(GtkTreeView *tree, GtkTreePath *tpath, gint column, c
 	GtkEventController *controller = gtk_event_controller_key_new();
 	g_signal_connect(controller, "key-pressed", G_CALLBACK(tree_edit_key_press_cb), ted);
 	gtk_widget_add_controller(ted->entry, controller);
-	GtkEventController *focus_controller = gtk_event_controller_focus_new();
-	g_signal_connect(focus_controller, "leave", G_CALLBACK(tree_edit_focus_out_cb), ted);
-	gtk_widget_add_controller(ted->entry, focus_controller);
+	ted->focus_controller = gtk_event_controller_focus_new();
+	g_signal_connect(ted->focus_controller, "leave", G_CALLBACK(tree_edit_focus_out_cb), ted);
+	gtk_widget_add_controller(ted->entry, ted->focus_controller);
 
 	/* due to the fact that gtktreeview scrolls in an idle loop, we cannot
 	 * reliably get the cell position until those scroll priority signals are processed

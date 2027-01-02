@@ -91,6 +91,9 @@
 /* Define to enable lua support */
 #mesondefine HAVE_LUA
 
+/* Define if libX11 is available */
+#mesondefine HAVE_X11
+
 /* Define to enable use of mntent.h */
 #mesondefine HAVE_MNTENT_H
 
